@@ -1,362 +1,3249 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-    <link rel="icon" type="image/svg+xml"
-        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3Cfilter id='shadow' x='-20%' y='-20%' width='140%' height='140%'%3E%3CfeDropShadow dx='0' dy='2' stdDeviation='2' flood-color='%23000' flood-opacity='0.3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M32 6c-9 0-16 7-16 16 0 10.5 13.5 28.5 15.1 30.6a2 2 0 0 0 3.8 0C34.5 50.5 48 32.5 48 22c0-9-7-16-16-16z' fill='%23ea4335' filter='url(%23shadow)'/%3E%3Ccircle cx='32' cy='22' r='7' fill='white' stroke='%23b71c1c' stroke-width='2'/%3E%3C/svg%3E" />
-    <title>Map Testing Tool</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ATC Map Trainer — Airspace & Map Simulator</title>
+  <style>
+    :root {
+      --bg-radar: #090d16;
+      --surface: rgba(15, 23, 42, 0.88);
+      --surface-solid: #0f172a;
+      --surface-hover: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.32);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.16);
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.16);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.16);
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.16);
+      --violet: #a78bfa;
+      --violet-dim: rgba(167, 139, 250, 0.16);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-radar);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      user-select: none;
+    }
+
+    /* Full-Viewport Canvas */
+    #mapCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Glassmorphic Card Base */
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    /* Top Floating Bar */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      height: 42px;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      font-size: 12px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: var(--cyan);
+      color: #020617;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      height: 42px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-primary);
+    }
+
+    .icon-btn.active {
+      background: var(--cyan-dim);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--cyan);
+    }
+
+    .icon-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    /* Simulator Top-Left Floating Panel */
+    .sim-hud-panel {
+      position: fixed;
+      top: 66px;
+      left: 12px;
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(360px, calc(100vw - 24px));
+    }
+
+    .sim-hud-panel.visible {
+      display: flex;
+    }
+
+    .sim-card {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sim-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .metric-label {
+      font-family: var(--font-sans);
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .metric-val {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .metric-val.cyan { color: var(--cyan); }
+    .metric-val.emerald { color: var(--emerald); }
+    .metric-val.amber { color: var(--amber); }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.5);
+      color: var(--text-secondary);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .chip.active {
+      background: var(--cyan-dim);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--cyan);
+    }
+
+    /* Locate Prompt Badge (Top Center) */
+    .locate-prompt {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.18), var(--shadow);
+    }
+
+    .locate-prompt.visible {
+      display: flex;
+    }
+
+    .locate-tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+    }
+
+    .locate-target {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+    }
+
+    /* Explore Floating Info Card */
+    .explore-card {
+      position: fixed;
+      top: 66px;
+      right: 12px;
+      z-index: 26;
+      width: 250px;
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .explore-card.visible {
+      display: flex;
+    }
+
+    /* Assessment Feedback Card */
+    .feedback-card {
+      position: fixed;
+      bottom: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      width: min(440px, calc(100vw - 24px));
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      animation: slideUp 0.18s ease-out;
+    }
+
+    .feedback-card.visible {
+      display: flex;
+    }
+
+    .feedback-card.correct {
+      border-color: rgba(16, 185, 129, 0.55);
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.18), var(--shadow);
+    }
+
+    .feedback-card.incorrect {
+      border-color: rgba(244, 63, 94, 0.55);
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.18), var(--shadow);
+    }
+
+    .feedback-card.complete {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    .feedback-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .feedback-status {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .feedback-status.correct { color: var(--emerald); }
+    .feedback-status.incorrect { color: var(--rose); }
+    .feedback-status.complete { color: var(--cyan); }
+
+    .feedback-body {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .feedback-body strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    .primary-btn {
+      border: none;
+      background: var(--cyan);
+      color: #020617;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .secondary-btn {
+      border: 1px solid var(--border-strong);
+      background: rgba(30, 41, 59, 0.65);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(51, 65, 85, 0.8);
+    }
+
+    .danger-btn {
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      background: var(--rose-dim);
+      color: var(--rose);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+       .danger-btn:hover {
+      background: rgba(244, 63, 94, 0.28);
+    }
+
+    .danger-btn:disabled,
+    .secondary-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    /* Subtle Empty-State Hint */
+    .empty-hint {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 10;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .empty-hint.visible {
+      display: flex;
+    }
+
+    .empty-hint-box {
+      padding: 16px 24px;
+      border-radius: var(--radius);
+      border: 1px dashed rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.45);
+      color: var(--text-muted);
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      max-width: 380px;
+      line-height: 1.5;
+    }
+
+    /* Collapsible Bottom Dock */
+    .bottom-dock-wrap {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .dock-collapse-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      color: var(--text-secondary);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .dock-collapse-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .bottom-dock {
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      max-width: calc(100vw - 24px);
+      scrollbar-width: none;
+    }
+
+    .bottom-dock::-webkit-scrollbar {
+      display: none;
+    }
+
+    .bottom-dock.collapsed {
+      display: none;
+    }
+
+    .tool-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 54px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .tool-btn:hover {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-primary);
+    }
+
+    .tool-btn.active {
+      background: var(--cyan-dim);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: var(--cyan);
+    }
+
+    .tool-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .tool-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    /* Simulator Answer Dock (Identify Mode) */
+    .sim-answer-dock {
+      padding: 10px 12px;
+      width: min(680px, calc(100vw - 24px));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sim-answer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .cat-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .cat-tabs::-webkit-scrollbar { display: none; }
+
+    .pills-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 120px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .answer-pill {
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.65);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .answer-pill:hover {
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
+      color: var(--cyan);
+    }
+
+    .type-answer-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 40px;
+    }
+
+    .type-input {
+      flex: 1;
+      height: 40px;
+      background: rgba(2, 6, 23, 0.75);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      padding: 0 12px;
+      outline: none;
+      text-transform: uppercase;
+    }
+
+    .type-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+
+    /* Floating Inspector Card (Editor Mode) */
+    .inspector-card {
+      position: fixed;
+      top: 66px;
+      right: 12px;
+      z-index: 28;
+      width: 280px;
+      max-height: calc(100vh - 160px);
+      overflow-y: auto;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .inspector-card.visible {
+      display: flex;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .field input, .field select, .field textarea {
+      background: rgba(2, 6, 23, 0.7);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      padding: 7px 9px;
+      outline: none;
+    }
+
+    .field input.mono {
+      font-family: var(--font-mono);
+    }
+
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--cyan);
+    }
+
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .swatch:hover { transform: scale(1.12); }
+    .swatch.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.5); }
+
+    /* Settings & Data Popover */
+    .settings-popover {
+      position: fixed;
+      top: 62px;
+      right: 12px;
+      z-index: 40;
+      width: min(330px, calc(100vw - 24px));
+      max-height: calc(100vh - 90px);
+      overflow-y: auto;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .settings-popover.visible {
+      display: flex;
+    }
+
+    .cat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .cat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid var(--border);
+    }
+
+    .cat-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .cat-item-name {
+      flex: 1;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cat-item-count {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.1);
+    }
+
+    .cat-add-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cat-add-row input[type="text"] {
+      flex: 1;
+      background: rgba(2, 6, 23, 0.7);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      padding: 6px 8px;
+      outline: none;
+    }
+
+    .cat-add-row input[type="text"]:focus {
+      border-color: var(--cyan);
+    }
+
+    .cat-add-row input[type="color"] {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    .settings-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .settings-section:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--cyan);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    /* Bottom-Right Zoom Pill */
+    .zoom-pill {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px;
+    }
+
+    .zoom-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .zoom-btn:hover {
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-primary);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: none;
+      pointer-events: none;
+    }
+
+    .toast.visible {
+      display: block;
+      animation: fadeIn 0.15s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translate(-50%, -6px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Dropzone Overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(9, 13, 22, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .drop-overlay.visible {
+      display: flex;
+    }
+
+    .drop-box {
+      border: 2px dashed var(--cyan);
+      border-radius: 18px;
+      padding: 36px 48px;
+      text-align: center;
+      color: var(--cyan);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    /* Responsive Tweaks */
+    @media (max-width: 720px) {
+      .brand-title { display: none; }
+      .icon-btn span { display: none; }
+      .zoom-pill { bottom: 78px; }
+      .inspector-card {
+        top: auto;
+        bottom: 84px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+        max-height: 46vh;
+      }
+    }
+  </style>
 </head>
-
 <body>
-    <header class="top-bar">
-        <h1><i class="fas fa-map-marked-alt"></i> Map Testing Tool <button id="helpBtn" class="help-button"
-                title="Help & Instructions"><i class="fas fa-question-circle"></i> Help</button></h1>
-    </header>
+  <!-- Full-Viewport Interactive Radar Canvas -->
+  <canvas id="mapCanvas"></canvas>
 
-    <!-- Front and center load map button (shown when no map is loaded) -->
-    <div id="frontLoadMapContainer" class="front-load-map-container">
-        <div class="front-load-map-content">
-            <div class="front-load-map-icon">
-                <i class="fas fa-map-marked-alt"></i>
-            </div>
-            <h2>Welcome to Map Testing Tool</h2>
-            <p>Get started by loading your map image</p>
-            <button id="frontLoadMapButton" type="button" class="front-load-map-btn">
-                <i class="fas fa-upload"></i> Load Map Image
-            </button>
-            <input type="file" id="frontMapFileInput" accept="image/*" style="display:none;" />
-        </div>
+  <!-- Subtle Empty-State Hint -->
+  <div id="emptyHint" class="empty-hint">
+    <div class="empty-hint-box">Drop a map image, import a JSON file, or start drawing</div>
+  </div>
+
+  <!-- Drag & Drop Map Image Overlay -->
+  <div id="dropOverlay" class="drop-overlay">
+    <div class="drop-box">Drop Map Image (PNG, JPG, WebP, SVG) or JSON Dataset</div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="glass toast"></div>
+
+  <!-- Top Floating Bar -->
+  <header class="top-bar">
+    <div class="glass brand-pill">
+      <div class="brand-dot"></div>
+      <span class="brand-title">ATC Map Trainer</span>
+      <div class="segmented" role="tablist">
+        <button id="modeEditorBtn" class="seg-btn active" onclick="setAppMode('editor')">Editor</button>
+        <button id="modeSimBtn" class="seg-btn" onclick="setAppMode('simulator')">Simulator</button>
+      </div>
     </div>
 
-    <div class="page-container">
-        <div id="mainMenu">
-            <input type="radio" id="tab-loadsave" name="sidebar-tabs" class="tab-radio" checked>
-            <input type="radio" id="tab-test" name="sidebar-tabs" class="tab-radio">
-            <input type="radio" id="tab-edit" name="sidebar-tabs" class="tab-radio">
+    <div class="glass top-controls">
+      <button id="categoriesBtn" class="icon-btn" title="Manage Categories" onclick="toggleCategoriesPopover()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <span>Categories</span>
+      </button>
+      <button id="settingsBtn" class="icon-btn" title="Map Settings & Data" onclick="toggleSettings()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Data / Settings</span>
+      </button>
+    </div>
+  </header>
 
-            <div class="sidebar-tab-bar">
-                <label for="tab-loadsave" class="tab-btn" data-tab="loadsave">Load/Save</label>
-                <label for="tab-test" class="tab-btn" data-tab="test">Test</label>
-                <label for="tab-edit" class="tab-btn" data-tab="edit">Edit</label>
-            </div>
-            <div class="sidebar-tabs">
-                <div id="loadMapContainer" class="sidebar-loadsave-interface tab-panel" data-tab="loadsave">
-                    <div class="loadsave-header">
-                        <h3><i class="fas fa-folder-open"></i> Load & Save</h3>
-                        <button class="interface-toggle" data-target="loadsave-content" title="Toggle interface">
-                            <i class="fas fa-chevron-down"></i>
-                        </button>
-                    </div>
-                    <div class="loadsave-content interface-content" data-interface="loadsave-content">
-                        <input type="file" id="mapFileInput" accept="image/*" style="display:none;" />
-                        <button id="loadMapButton" type="button">
-                            <i class="fas fa-upload"></i> Load Map Image
-                        </button>
-                        <button id="saveElementsBtn" onclick="saveElements()" style="display: none;">
-                            <i class="fas fa-save"></i> Save Elements
-                        </button>
-                        <button id="loadElementsBtn" onclick="loadElements()" style="display: none;">
-                            <i class="fas fa-folder-open"></i> Load Elements
-                        </button>
-                        <input type="file" id="elementsFileInput" accept=".json" style="display: none;" />
-                        <input type="file" id="saveElementsFileInput" nwsaveas="map_elements.json" accept=".json"
-                            style="display: none;" />
-                        <div id="errorMessage"><i class="fas fa-exclamation-circle"></i> <span></span></div>
-                    </div>
-                </div>
-                <div id="testInterface" class="sidebar-test-interface tab-panel" data-tab="test">
-                    <div class="test-header">
-                        <h3><i class="fas fa-graduation-cap"></i> Testing</h3>
-                        <button class="interface-toggle" data-target="test-content" title="Toggle interface">
-                            <i class="fas fa-chevron-down"></i>
-                        </button>
-                        <!-- Stop Test Button (Hidden by default) -->
-                        <div id="stopTestContainer" class="test-footer" style="display: none;">
-                            <button id="stopTestBtn" onclick="stopTest()" title="Stop the test" class="stop-test-btn">
-                                <i class="fas fa-stop"></i> Stop Test
-                            </button>
-                        </div>
-                    </div>
-                    <div class="test-content interface-content" data-interface="test-content">
-                        <!-- Testing Mode Buttons -->
-                        <div class="test-mode-buttons">
-                            <button id="findPointBtn" onclick="toggleTestMode('find')" title="Find the elements">
-                                <i class="fas fa-search"></i> Find Elements
-                            </button>
-                            <button id="identPointBtn" onclick="toggleTestMode('ident')" title="Identify the elements">
-                                <i class="fas fa-map-pin"></i> Identify Elements
-                            </button>
-                        </div>
-                        <!-- Progress Indicator (Hidden by default) -->
-                        <div id="progressContainer" class="progress-container" style="display: none;">
-                            <div class="progress-text">
-                                <span class="progress-label">Progress</span>
-                                <div class="progress-actions">
-                                    <span class="progress-numbers">0/0</span>
-                                    <button id="skipTestBtn" type="button" class="skip-test-btn" onclick="skipTestItem()" title="Skip this element">
-                                        <i class="fas fa-forward"></i> Skip
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="progress"></div>
-                        </div>
-                        <!-- Test Mode Interfaces (Hidden by default) -->
-                        <div id="identifyInterface" class="test-mode-interface">
-                            <div class="test-input-group">
-                                <label for="testInput">Enter element name:</label>
-                                <span class="test-feedback-element">
-                                    <input type="text" id="testInput" placeholder="Type here..." />
-                                </span>
-                            </div>
-                        </div>
-                        <div id="findInterface" class="test-mode-interface">
-                            <div class="target-display">
-                                <div class="target-label">Find:</div>
-                                <div id="targetLabel" class="target-text test-feedback-element"><span></span></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div id="editInterface" class="sidebar-edit-interface tab-panel" data-tab="edit">
-                    <div class="edit-header">
-                        <h3><i class="fas fa-edit"></i> Edit Map</h3>
-                        <button class="interface-toggle" data-target="edit-content" title="Toggle interface">
-                            <i class="fas fa-chevron-down"></i>
-                        </button>
-                        <div class="menu" role="toolbar" aria-label="Map interaction controls">
-                            <!-- Toolbar remains, but no editToggle button -->
-                        </div>
-                    </div>
-                    <div class="edit-content interface-content" data-interface="edit-content">
-                        <div class="edit-tools">
-                            <div class="addButtonContainer">
-                                <div id="addBtn" class="add-button-header">
-                                    <i class="fas fa-plus"></i> Add
-                                    <!-- Finish Drawing Buttons (Hidden by default) -->
-                                    <div id="finishDrawingInterface" class="finish-drawing-buttons"
-                                        style="display: none;">
-                                        <button id="finishDrawingBtn" class="finish-drawing-btn" title="Finish drawing">
-                                            <i class="fas fa-check"></i>
-                                            <span class="button-text">Finish</span>
-                                        </button>
-                                        <button id="cancelDrawingBtn" class="cancel-drawing-btn" title="Cancel drawing">
-                                            <i class="fas fa-times"></i>
-                                            <span class="button-text">Cancel</span>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div id="addSubMenu">
-                                    <button id="pointBtn" class="edit-mode-btn" data-mode="point"
-                                        onclick="setMode('point')" disabled aria-pressed="false" title="Add new point">
-                                        <i class="fas fa-thumbtack"></i> Point
-                                    </button>
-                                    <button id="polygonBtn" class="edit-mode-btn" data-mode="polygon"
-                                        onclick="togglePolygonMode()" disabled aria-pressed="false" title="Draw shape">
-                                        <i class="fas fa-draw-polygon"></i> Shape
-                                    </button>
-                                    <button id="lineBtn" class="edit-mode-btn" data-mode="line"
-                                        onclick="toggleLineMode()" disabled aria-pressed="false" title="Draw line">
-                                        <i class="fas fa-minus"></i> Line
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="otherButtonContainer">
-                                <button id="moveBtn" class="edit-mode-btn" data-mode="move" onclick="setMode('move')"
-                                    disabled aria-pressed="false" title="Move elements">
-                                    <i class="fas fa-arrows-alt"></i> Move
-                                </button>
-                                <button id="editLabelTextBtn" class="edit-mode-btn" data-mode="editLabelText"
-                                    onclick="setMode('editLabelText')" disabled aria-pressed="false"
-                                    title="Edit element text">
-                                    <i class="fas fa-font"></i> Rename
-                                </button>
-                                <button id="deleteBtn" class="edit-mode-btn" data-mode="delete"
-                                    onclick="setMode('delete')" disabled aria-pressed="false" title="Delete elements">
-                                    <i class="fas fa-trash-alt"></i> Delete
-                                </button>
-                                <button id="tagPanelBtn" class="edit-mode-btn" data-mode="changeTag"
-                                    onclick="setMode('changeTag')" aria-pressed="false"
-                                    title="Change existing element tags">
-                                    <i class="fas fa-tags"></i> Tag
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+  <!-- Simulator Top-Left Floating HUD & Mode Switcher -->
+  <aside id="simHudPanel" class="sim-hud-panel">
+    <div class="glass sim-card">
+      <div class="sim-row">
+        <div class="segmented">
+          <button id="simModeIdentify" class="seg-btn active" onclick="setSimMode('identify')">Identify</button>
+          <button id="simModeLocate" class="seg-btn" onclick="setSimMode('locate')">Locate</button>
+          <button id="simModeExplore" class="seg-btn" onclick="setSimMode('explore')">Explore</button>
         </div>
+        <button id="studyPeekBtn" class="chip" onclick="toggleStudyPeek()">Peek</button>
+      </div>
 
-        <div class="content-wrapper">
-            <div class="map-viewport">
-                <div id="mapContainer" tabindex="0" aria-label="Map with annotated elements" style="outline:none; width:fit-content;">
-                    <img id="mapImage" alt="Map" />
-                    <svg id="shapesLayer" aria-hidden="true"></svg>
-                    <svg id="leaderLines" aria-hidden="true"></svg>
-                </div>
-            </div>
+      <div id="simMetricsRow" class="sim-row">
+        <div class="hud-metrics">
+          <div class="metric">
+            <span class="metric-label">Progress</span>
+            <span id="hudProgress" class="metric-val cyan">0 / 0</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Accuracy</span>
+            <span id="hudAccuracy" class="metric-val emerald">--%</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Streak</span>
+            <span id="hudStreak" class="metric-val amber">0</span>
+          </div>
         </div>
+        <button id="retryMissedBtn" class="chip" style="display:none; border-color:rgba(244,63,94,0.45); color:var(--rose);" onclick="startMissedSession()">Missed Only</button>
+      </div>
+
+      <div id="simCategoryFilters" class="filter-pills"></div>
+    </div>
+  </aside>
+
+  <!-- Locate Mode Prompt Badge -->
+  <div id="locatePrompt" class="glass locate-prompt">
+    <span id="locateTag" class="locate-tag">LOCATE FIX</span>
+    <span id="locateTarget" class="locate-target">CAMRN</span>
+  </div>
+
+  <!-- Explore Mode Floating Info Card -->
+  <div id="exploreCard" class="glass explore-card">
+    <div class="card-header">
+      <span id="exploreCat" class="card-title">FIX</span>
+      <span id="exploreType" style="font-size:10px; color:var(--text-muted); font-family:var(--font-mono);">POINT</span>
+    </div>
+    <div id="exploreName" style="font-family:var(--font-mono); font-size:18px; font-weight:700;">CAMRN</div>
+    <div id="exploreAliases" style="font-size:11px; color:var(--text-secondary);"></div>
+    <div id="exploreNotes" style="font-size:12px; color:var(--text-secondary); line-height:1.4;"></div>
+  </div>
+
+  <!-- Assessment Feedback Card -->
+  <div id="feedbackCard" class="glass feedback-card">
+    <div class="feedback-header">
+      <div id="feedbackStatus" class="feedback-status correct">Correct</div>
+      <span style="font-size:10px; color:var(--text-muted); font-family:var(--font-mono);">Enter / Space</span>
+    </div>
+    <div id="feedbackBody" class="feedback-body"></div>
+    <button id="feedbackActionBtn" class="primary-btn" onclick="handleFeedbackAction()">Next Identify</button>
+  </div>
+
+  <!-- Floating Inspector Card (Editor Mode) -->
+  <aside id="inspectorCard" class="glass inspector-card">
+    <div class="card-header">
+      <span class="card-title">Element Inspector</span>
+      <button class="icon-btn" style="padding:2px 6px;" onclick="selectElement(null)">✕</button>
+    </div>
+    <div class="field">
+      <label>Identifier / Name</label>
+      <input id="inspName" class="mono" type="text" placeholder="e.g. FIX 1" oninput="updateSelectedField('name', this.value)" />
+    </div>
+    <div class="field">
+      <label>Aliases (comma-separated)</label>
+      <input id="inspAliases" class="mono" type="text" placeholder="e.g. CAMERON, CAM" oninput="updateSelectedField('aliases', this.value)" />
+    </div>
+    <div class="field">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <label>Category</label>
+        <button class="chip" style="padding:2px 7px; font-size:9px;" onclick="toggleCategoriesPopover(true)">Manage</button>
+      </div>
+      <select id="inspCategory" onchange="updateSelectedField('category', this.value)"></select>
+    </div>
+    <div class="field">
+      <label>Color</label>
+      <div id="inspSwatches" class="swatch-row"></div>
+    </div>
+    <div class="field">
+      <label>Notes</label>
+      <textarea id="inspNotes" rows="2" placeholder="Optional altitude, frequency, or study notes..." oninput="updateSelectedField('notes', this.value)"></textarea>
+    </div>
+    <div style="display:flex; gap:6px; margin-top:2px;">
+      <button class="secondary-btn" style="flex:1;" onclick="duplicateSelected()">Duplicate</button>
+      <button class="danger-btn" style="flex:1;" onclick="deleteSelected()">Delete</button>
+    </div>
+  </aside>
+
+  <!-- Categories Management Popover -->
+  <div id="categoriesPopover" class="glass settings-popover">
+    <div class="card-header">
+      <span class="card-title">Categories</span>
+      <button class="icon-btn" style="padding:2px 6px;" onclick="toggleCategoriesPopover(false)">✕</button>
+    </div>
+    <div id="catManagerList" class="cat-list"></div>
+    <div class="cat-add-row">
+      <input id="newCatName" type="text" placeholder="New category name..." onkeydown="if(event.key==='Enter') addCategory()" />
+      <input id="newCatColor" type="color" value="#38bdf8" title="Category Color" />
+      <button class="primary-btn" style="padding:6px 10px; font-size:11px;" onclick="addCategory()">Add</button>
+    </div>
+  </div>
+
+  <!-- Settings & Data Popover -->
+  <div id="settingsPopover" class="glass settings-popover">
+    <div class="card-header">
+      <span class="card-title">Map Calibration & Data</span>
+      <button class="icon-btn" style="padding:2px 6px;" onclick="toggleSettings(false)">✕</button>
     </div>
 
-    <!-- Tag/Type Sidebar Panel -->
-    <div id="tagPanel">
-        <div class="tag-panel-header" style="display:flex; justify-content:space-between; align-items:center;">
-            <h2 style="font-size:20px; color:#2196F3; margin:0;">Select a Tag</h2>
-            <button onclick="toggletagPanel()"
-                style="background:none; border:none; font-size:22px; color:#888; cursor:pointer;" title="Close panel"><i
-                    class="fas fa-times"></i></button>
-        </div>
-        <div id="tagTypeListContainer">
-            <ul id="tagTypeList" style="list-style:none; padding:0; margin:12px 0 0 0;"></ul>
-            <div style="display:flex; gap:8px; margin-top:12px;">
-                <input id="newTagInput" type="text" placeholder="Add new tag..."
-                    style="flex:1; padding:7px; border-radius:6px; border:1px solid #ccc; font-size:15px;">
-                <button onclick="addNewTag()"
-                    style="padding:7px 14px; background:#2196F3; color:white; border:none; border-radius:6px; font-size:15px; cursor:pointer;">Add</button>
-            </div>
-            <div id="newTagError"
-                style="display:none; color:#f44336; font-size:13px; margin-top:6px; padding:4px 8px; background:#ffebee; border-radius:4px; border-left:3px solid #f44336;">
-                <i class="fas fa-exclamation-circle"></i> Tag already exists
-            </div>
-        </div>
-        <!-- Edit Tag Modal -->
-        <div id="editTagModalBackdrop" onclick="closeEditTagModal()"
-            style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background-color:rgba(0,0,0,0.5); z-index:2999; backdrop-filter:blur(4px);">
-        </div>
-        <div id="editTagModal" onclick="event.stopPropagation()"
-            style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#fff; border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,0.2); z-index:3000; padding:24px 20px;">
-            <h3 style="margin-top:0; color:#2196F3;">Edit Tag</h3>
-            <input id="editTagInput" type="text"
-                style="padding:8px; border-radius:6px; border:1px solid #ccc; font-size:15px; margin-bottom:16px;">
-            <div id="editTagError"
-                style="display:none; color:#f44336; font-size:13px; margin-bottom:16px; padding:4px 8px; background:#ffebee; border-radius:4px; border-left:3px solid #f44336;">
-                <i class="fas fa-exclamation-circle"></i> Tag already exists
-            </div>
-            <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button onclick="closeEditTagModal()"
-                    style="padding:7px 16px; background:#9e9e9e; color:white; border:none; border-radius:6px; font-size:15px; cursor:pointer;">Cancel</button>
-                <button onclick="saveEditTag()"
-                    style="padding:7px 16px; background:#2196F3; color:white; border:none; border-radius:6px; font-size:15px; cursor:pointer;">Save</button>
-            </div>
-        </div>
-        <!-- Delete Tag Confirmation Modal -->
-        <div id="deleteTagModalBackdrop" onclick="closeDeleteTagModal()"
-            style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background-color:rgba(0,0,0,0.5); z-index:2999; backdrop-filter:blur(4px);">
-        </div>
-        <div id="deleteTagModal" onclick="event.stopPropagation()"
-            style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#fff; border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,0.2); z-index:3000; padding:24px 20px; min-width:300px;">
-            <h3 style="margin-top:0; color:#f44336;">Delete Tag</h3>
-            <p id="deleteTagMsg">Are you sure you want to delete this tag?</p>
-            <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button onclick="closeDeleteTagModal()"
-                    style="padding:7px 16px; background:#9e9e9e; color:white; border:none; border-radius:6px; font-size:15px; cursor:pointer;">Cancel</button>
-                <button onclick="confirmDeleteTag()"
-                    style="padding:7px 16px; background:#f44336; color:white; border:none; border-radius:6px; font-size:15px; cursor:pointer;">Delete</button>
-            </div>
-        </div>
+    <div class="settings-section">
+      <div style="font-size:11px; font-weight:600; color:var(--text-secondary);">Background Map Image</div>
+      <div style="display:flex; gap:6px;">
+        <button class="secondary-btn" style="flex:1;" onclick="document.getElementById('mapImageInput').click()">Upload Image</button>
+        <button id="deleteMapBtn" class="danger-btn" onclick="deleteMapImage()" disabled>Delete Map</button>
+      </div>
+      <input id="mapImageInput" type="file" accept="image/*" style="display:none;" onchange="handleImageUpload(event)" />
+      <div class="slider-row">
+        <span style="font-size:11px; color:var(--text-secondary); width:68px;">Opacity</span>
+        <input id="imgOpacitySlider" type="range" min="0.1" max="1" step="0.05" value="0.85" oninput="updateMapSetting('opacity', parseFloat(this.value))" />
+        <span id="imgOpacityVal" style="font-family:var(--font-mono); font-size:11px; width:34px; text-align:right;">85%</span>
+      </div>
+
+      <div class="slider-row">
+        <span style="font-size:11px; color:var(--text-secondary); width:68px;">Brightness</span>
+        <input id="imgBrightnessSlider" type="range" min="0.3" max="1.8" step="0.05" value="1" oninput="updateMapSetting('brightness', parseFloat(this.value))" />
+        <span id="imgBrightnessVal" style="font-family:var(--font-mono); font-size:11px; width:34px; text-align:right;">100%</span>
+      </div>
+
+      <label class="toggle-row">
+        <span style="font-size:12px; color:var(--text-primary);">Invert for Dark Scope</span>
+        <input id="imgInvertCheck" type="checkbox" onchange="updateMapSetting('invert', this.checked)" />
+      </label>
     </div>
 
-
-    <div id="testTagTypeModal" class="test-tag-modal">
-        <div class="test-tag-modal-content">
-            <div class="test-tag-modal-header">
-                <h3><i class="fas fa-tags"></i> Select Tag Types for Test</h3>
-            </div>
-            <div class="test-tag-modal-body">
-                <div class="select-btns">
-                    <button type="button" id="selectAllTestTagsBtn" class="test-tag-btn test-tag-btn-primary">
-                        <i class="fas fa-check-double"></i> Select All
-                    </button>
-                    <button type="button" id="deselectAllTestTagsBtn" class="test-tag-btn test-tag-btn-secondary">
-                        <i class="fas fa-times"></i> Deselect All
-                    </button>
-                </div>
-                <form id="testTagTypeForm"></form>
-                <div class="modal-btns">
-                    <button type="button" onclick="closeTestTagTypeModal()" class="test-tag-btn test-tag-btn-secondary">
-                        <i class="fas fa-times"></i> Cancel
-                    </button>
-                    <button type="button" onclick="confirmTestTagTypeModal()" class="test-tag-btn test-tag-btn-primary">
-                        <i class="fas fa-play"></i> Start Test
-                    </button>
-                </div>
-            </div>
-        </div>
+    <div class="settings-section">
+      <div style="font-size:11px; font-weight:600; color:var(--text-secondary);">Dataset Import / Export</div>
+      <div style="display:flex; gap:6px;">
+        <button class="primary-btn" style="flex:1;" onclick="exportJSON()">Export JSON</button>
+        <button class="secondary-btn" style="flex:1;" onclick="document.getElementById('jsonImportInput').click()">Import JSON</button>
+      </div>
+      <input id="jsonImportInput" type="file" accept=".json,application/json" style="display:none;" onchange="handleJSONImport(event)" />
     </div>
 
-    <!-- Help Modal -->
-    <div id="helpModal" class="help-modal">
-        <div class="help-modal-content">
-            <div class="help-modal-header">
-                <h2><i class="fas fa-question-circle"></i> Map Testing Tool - Help & Instructions</h2>
-                <button id="closeHelpBtn" class="help-close-btn" title="Close help">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="help-modal-body">
-                <div class="help-section">
-                    <h3><i class="fas fa-upload"></i> Getting Started</h3>
-                    <ol>
-                        <li><strong>Load a Map:</strong> Click the "Load Map Image" button to upload an unlabelled image
-                            of your map.</li>
-                        <li><strong>Enable Edit Mode:</strong> Click the "Edit Mode" button to start adding elements to
-                            your map.</li>
-                        <li><strong>Select a Testing Mode:</strong> Click on one of the testing modes to start testing
-                            yourself on the map.</li>
-                    </ol>
-                </div>
-
-                <div class="help-section">
-                    <h3><i class="fas fa-edit"></i> Editing Features</h3>
-                    <ul>
-                        <li><strong>Add:</strong> Place points, draw shapes, or create lines on your map. Make sure to
-                            select the correct tag type first. After adding an element to the map, you can type a name
-                            for it.
-                            <ul class="help-subsection">
-                                <li><strong>Points:</strong> Click anywhere on the map to place a point.</li>
-                                <li><strong>Shapes:</strong> Click multiple points on the map to create a shape. Click
-                                    "Finish" when done or "Cancel" to start over.</li>
-                                <li><strong>Lines:</strong> Click multiple points to create a line with multiple
-                                    segments. Click "Finish" when done or "Cancel" to start over.</li>
-                            </ul>
-                        </li>
-                        <li><strong>Move:</strong> Click and drag elements to reposition them</li>
-                        <li><strong>Rename:</strong> Rename labels for elements</li>
-                        <li><strong>Delete:</strong> Remove unwanted elements from your map</li>
-                        <li><strong>Tag:</strong> Reveal the tag management panel so you can assign tags to elements
-                            and later choose what type of elements you want to test yourself on</li>
-                    </ul>
-                </div>
-
-                <div class="help-section">
-                    <h3><i class="fas fa-graduation-cap"></i> Testing Features</h3>
-                    <ul>
-                        <li><strong>Find Elements:</strong> The name of a random element will be given to you, and you
-                            must find it on the map</li>
-                        <li><strong>Identify Elements:</strong> An element will be randomly selected on the map and you
-                            will need to type its name</li>
-                        <li><strong>Note:</strong> Before a test is started, you'll be given an opportunity to filter
-                            what types of elements you want to test yourself on</li>
-                    </ul>
-                </div>
-
-                <div class="help-section">
-                    <h3><i class="fas fa-save"></i> Saving & Loading</h3>
-                    <ul>
-                        <li><strong>Load Map Image:</strong> Load a blank map image so you can add elements to it</li>
-                        <li><strong>Save Elements:</strong> Save your map annotations as a JSON file for future sessions
-                        </li>
-                        <li><strong>Load Elements:</strong> Import previously saved map annotations</li>
-                    </ul>
-                </div>
-
-            </div>
-        </div>
+    <div class="settings-section">
+      <div style="display:flex; gap:6px;">
+        <button class="danger-btn" style="flex:1;" onclick="clearAllElements()">Clear All Elements</button>
+      </div>
     </div>
-    <script src="app.js"></script>
+  </div>
+  <!-- Collapsible Bottom Dock -->
+  <div class="bottom-dock-wrap">
+    <button id="dockCollapseBtn" class="dock-collapse-btn" onclick="toggleDock()">Hide Dock</button>
+
+    <!-- Editor Dock -->
+    <div id="editorDock" class="glass bottom-dock">
+      <button id="tool-select" class="tool-btn active" onclick="setTool('select')" title="Select / Edit (V)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+        <span class="tool-label">Select (V)</span>
+      </button>
+      <button id="tool-pan" class="tool-btn" onclick="setTool('pan')" title="Pan Canvas (H)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        <span class="tool-label">Pan (H)</span>
+      </button>
+      <div class="divider-v"></div>
+      <button id="tool-fix" class="tool-btn" onclick="setTool('fix')" title="Add Fix (P)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 4 20 19 4 19 12 4"/></svg>
+        <span class="tool-label">Fix (P)</span>
+      </button>
+      <button id="tool-airway" class="tool-btn" onclick="setTool('airway')" title="Draw Airway / Line (L)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 18 10 10 15 14 20 6"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="6" r="2"/></svg>
+        <span class="tool-label">Airway (L)</span>
+      </button>
+      <button id="tool-sector" class="tool-btn" onclick="setTool('sector')" title="Draw Sector / Polygon (G)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 6 15 4 20 12 14 20 4 16 5 6"/></svg>
+        <span class="tool-label">Sector (G)</span>
+      </button>
+      <button id="tool-navaid" class="tool-btn" onclick="setTool('navaid')" title="Add Airport / NAVAID (A)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+        <span class="tool-label">NAVAID (A)</span>
+      </button>
+      <div class="divider-v"></div>
+      <button id="tool-snap" class="tool-btn active" onclick="toggleSnap()" title="Toggle Snapping (S)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15V6a6 6 0 0 1 12 0v9"/><path d="M6 15v3a2 2 0 0 0 4 0v-3"/><path d="M14 15v3a2 2 0 0 0 4 0v-3"/></svg>
+        <span class="tool-label">Snap (S)</span>
+      </button>
+      <button class="tool-btn" onclick="undo()" title="Undo (Ctrl+Z)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        <span class="tool-label">Undo</span>
+      </button>
+      <button class="tool-btn" onclick="redo()" title="Redo (Ctrl+Y)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        <span class="tool-label">Redo</span>
+      </button>
+    </div>
+
+    <!-- Simulator Identify Dock -->
+    <div id="simIdentifyDock" class="glass sim-answer-dock" style="display:none;">
+      <div class="sim-answer-header">
+        <div id="identifyCatTabs" class="cat-tabs"></div>
+        <div class="segmented">
+          <button id="inputModePills" class="seg-btn active" onclick="setIdentifyInputMode('pills')">Pills</button>
+          <button id="inputModeType" class="seg-btn" onclick="setIdentifyInputMode('type')">Type</button>
+        </div>
+      </div>
+      <div id="identifyPillsArea" class="pills-grid"></div>
+      <div id="identifyTypeArea" class="type-answer-row" style="display:none;">
+        <input id="identifyTypeInput" class="type-input" type="text" placeholder="Type identifier or alias..." autocomplete="off" />
+        <button class="primary-btn" style="height:40px;" onclick="submitTypedIdentify()">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Zoom Pill -->
+  <div class="glass zoom-pill">
+    <button class="zoom-btn" onclick="zoomBy(0.8)" title="Zoom Out">−</button>
+    <button id="zoomLabel" class="zoom-btn" onclick="fitToScreen()" title="Reset Zoom">100%</button>
+    <button class="zoom-btn" onclick="zoomBy(1.25)" title="Zoom In">+</button>
+    <button class="zoom-btn" onclick="fitToScreen()" title="Fit to Screen">Fit</button>
+  </div>
+
+  <script>
+    /* =========================================================================
+       ATC MAP TRAINER — Core State, Constants & Sample Dataset
+       ========================================================================= */
+    const WORLD_W = 1600;
+    const WORLD_H = 1000;
+    const STORAGE_KEY = 'atc_map_trainer_v1';
+
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat-fixes', name: 'Fixes', color: '#38bdf8', visible: true },
+      { id: 'cat-airways', name: 'Airways', color: '#10b981', visible: true },
+      { id: 'cat-sectors', name: 'Sectors', color: '#a78bfa', visible: true },
+      { id: 'cat-navaids', name: 'NAVAIDs', color: '#f59e0b', visible: true },
+      { id: 'cat-airports', name: 'Airports', color: '#22d3ee', visible: true },
+      { id: 'cat-military', name: 'Military', color: '#f43f5e', visible: true }
+    ];
+    const SWATCH_COLORS = ['#38bdf8', '#10b981', '#f59e0b', '#f43f5e', '#a78bfa', '#22d3ee', '#e2e8f0'];
+
+    /* Application State */
+    const state = {
+      appMode: 'editor', // 'editor' | 'simulator'
+      mapSettings: { opacity: 0.85, brightness: 1.0, invert: false },
+      customImageSrc: null,
+      customImageObj: null,
+
+      categories: [],
+      elements: [],
+      selectedId: null,
+      hoveredId: null,
+
+      // Editor state
+      tool: 'select', // 'select' | 'pan' | 'fix' | 'airway' | 'sector' | 'navaid'
+      snapEnabled: true,
+      snapTarget: null, // {x, y, kind}
+      drawingPoints: [],
+      mouseWorld: { x: 0, y: 0 },
+      dragging: null, // { kind: 'pan'|'vertex'|'element', ... }
+      spaceDown: false,
+      dockCollapsed: false,
+
+      // Undo / Redo
+      history: [],
+      historyIndex: -1,
+
+      // Camera
+      cam: { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 1, targetX: WORLD_W / 2, targetY: WORLD_H / 2, targetZoom: 1, animating: false },
+
+      // Simulator state
+      sim: {
+        mode: 'identify', // 'identify' | 'locate' | 'explore'
+        inputMode: 'pills', // 'pills' | 'type'
+        pillCategory: 'ALL',
+        activeCategories: new Set(),
+        studyPeek: false,
+        queue: [],
+        currentIndex: 0,
+        correctCount: 0,
+        answeredCount: 0,
+        streak: 0,
+        missedIds: new Set(),
+        awaitingNext: false,
+        sessionComplete: false,
+        lastClickWorld: null,
+        lastResult: null, // { correct, submitted, targetId }
+        exploreSelectedId: null
+      }
+    };
+
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    let dpr = window.devicePixelRatio || 1;
+    let toastTimer = null;
+
+    /* =========================================================================
+       Initialization & Persistence
+       ========================================================================= */
+    function init() {
+      loadFromStorage();
+      buildInspectorSwatches();
+      resizeCanvas();
+      fitToScreen(false);
+      updateUI();
+      bindEvents();
+      requestAnimationFrame(renderLoop);
+    }
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.categories = Array.isArray(parsed.categories) && parsed.categories.length
+            ? parsed.categories
+            : deepClone(DEFAULT_CATEGORIES);
+          state.elements = Array.isArray(parsed.elements) ? parsed.elements : [];
+          if (parsed.mapSettings) Object.assign(state.mapSettings, parsed.mapSettings);
+          if (parsed.customImageSrc) loadCustomImage(parsed.customImageSrc, false);
+        } else {
+          state.categories = deepClone(DEFAULT_CATEGORIES);
+          state.elements = [];
+        }
+      } catch (e) {
+        state.categories = deepClone(DEFAULT_CATEGORIES);
+        state.elements = [];
+      }
+      state.sim.activeCategories = new Set(state.categories.map(c => c.name));
+      syncSettingsUI();
+      renderCategoryManager();
+      populateCategoryDropdown();
+      pushHistory();
+    }
+
+    function saveToStorage() {
+      try {
+        const payload = {
+          categories: state.categories,
+          elements: state.elements,
+          mapSettings: state.mapSettings,
+          customImageSrc: state.customImageSrc || null
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        // Fallback if large image exceeds localStorage quota
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            categories: state.categories,
+            elements: state.elements,
+            mapSettings: state.mapSettings,
+            customImageSrc: null
+          }));
+          showToast('Image too large for browser cache — use Export JSON to save');
+        } catch (err) {
+          // Ignore secondary storage errors
+        }
+      }
+    }
+
+    function pushHistory() {
+      const snap = JSON.stringify({ elements: state.elements, categories: state.categories });
+      if (state.historyIndex >= 0 && state.history[state.historyIndex] === snap) return;
+      state.history = state.history.slice(0, state.historyIndex + 1);
+      state.history.push(snap);
+      if (state.history.length > 50) state.history.shift();
+      state.historyIndex = state.history.length - 1;
+      saveToStorage();
+    }
+
+    function undo() {
+      if (state.historyIndex <= 0) return showToast('Nothing to undo');
+      state.historyIndex--;
+      const restored = JSON.parse(state.history[state.historyIndex]);
+      state.elements = restored.elements || [];
+      if (Array.isArray(restored.categories) && restored.categories.length) {
+        state.categories = restored.categories;
+        syncActiveSimCategories();
+      }
+      if (state.selectedId && !getElementById(state.selectedId)) state.selectedId = null;
+      saveToStorage();
+      renderCategoryManager();
+      populateCategoryDropdown();
+      updateUI();
+      showToast('Undone');
+    }
+
+    function redo() {
+      if (state.historyIndex >= state.history.length - 1) return showToast('Nothing to redo');
+      state.historyIndex++;
+      const restored = JSON.parse(state.history[state.historyIndex]);
+      state.elements = restored.elements || [];
+      if (Array.isArray(restored.categories) && restored.categories.length) {
+        state.categories = restored.categories;
+        syncActiveSimCategories();
+      }
+      if (state.selectedId && !getElementById(state.selectedId)) state.selectedId = null;
+      saveToStorage();
+      renderCategoryManager();
+      populateCategoryDropdown();
+      updateUI();
+      showToast('Redone');
+    }
+
+    /* =========================================================================
+       Category Helpers & Generic Auto-Naming
+       ========================================================================= */
+    function getCategoryObj(name) {
+      if (!name) return state.categories[0];
+      const lower = String(name).trim().toLowerCase();
+      return state.categories.find(c => c.name.toLowerCase() === lower) || state.categories[0];
+    }
+
+    function getCategoryColor(name) {
+      const cat = getCategoryObj(name);
+      return cat ? cat.color : '#38bdf8';
+    }
+
+    function isCategoryVisible(name) {
+      const cat = getCategoryObj(name);
+      return cat ? cat.visible !== false : true;
+    }
+
+    function getDefaultCategoryForTool(tool) {
+      const map = { fix: 'Fixes', airway: 'Airways', sector: 'Sectors', navaid: 'NAVAIDs' };
+      const target = map[tool];
+      const found = target && state.categories.find(c => c.name.toLowerCase() === target.toLowerCase());
+      return found ? found.name : (state.categories[0] ? state.categories[0].name : 'Fixes');
+    }
+
+    function getNextGenericName(prefix) {
+      const existing = new Set(state.elements.map(e => String(e.name || '').trim().toUpperCase()));
+      let n = 1;
+      while (existing.has(`${prefix} ${n}`)) n++;
+      return `${prefix} ${n}`;
+    }
+
+    function ensureCategoryExists(name, color) {
+      const clean = String(name || '').trim();
+      if (!clean) return state.categories[0].name;
+      const existing = state.categories.find(c => c.name.toLowerCase() === clean.toLowerCase());
+      if (existing) return existing.name;
+      const newCat = {
+        id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: clean,
+        color: color || SWATCH_COLORS[state.categories.length % SWATCH_COLORS.length],
+        visible: true
+      };
+      state.categories.push(newCat);
+      state.sim.activeCategories.add(newCat.name);
+      return newCat.name;
+    }
+
+    function syncActiveSimCategories() {
+      const validNames = new Set(state.categories.map(c => c.name));
+      for (const n of Array.from(state.sim.activeCategories)) {
+        if (!validNames.has(n)) state.sim.activeCategories.delete(n);
+      }
+      if (state.sim.activeCategories.size === 0 && state.categories.length > 0) {
+        state.sim.activeCategories.add(state.categories[0].name);
+      }
+      if (state.sim.pillCategory !== 'ALL' && !validNames.has(state.sim.pillCategory)) {
+        state.sim.pillCategory = 'ALL';
+      }
+    }
+
+    function toggleCategoriesPopover(force) {
+      const pop = document.getElementById('categoriesPopover');
+      const next = force !== undefined ? force : !pop.classList.contains('visible');
+      if (next) toggleSettings(false);
+      pop.classList.toggle('visible', next);
+      document.getElementById('categoriesBtn').classList.toggle('active', next);
+      if (next) renderCategoryManager();
+    }
+
+    function renderCategoryManager() {
+      const list = document.getElementById('catManagerList');
+      if (!list) return;
+      list.innerHTML = '';
+      state.categories.forEach(cat => {
+        const count = state.elements.filter(e => e.category === cat.name).length;
+        const row = document.createElement('div');
+        row.className = 'cat-item';
+
+        const visBtn = document.createElement('button');
+        visBtn.className = 'icon-btn' + (cat.visible !== false ? ' active' : '');
+        visBtn.style.padding = '3px 5px';
+        visBtn.title = cat.visible !== false ? 'Hide in Editor' : 'Show in Editor';
+        visBtn.innerHTML = cat.visible !== false
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+        visBtn.onclick = () => toggleCategoryVisibility(cat.id);
+
+        const dot = document.createElement('span');
+        dot.className = 'cat-dot';
+        dot.style.background = cat.color;
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'cat-item-name';
+        nameEl.textContent = cat.name;
+
+        const countEl = document.createElement('span');
+        countEl.className = 'cat-item-count';
+        countEl.textContent = count;
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'icon-btn';
+        delBtn.style.padding = '2px 6px';
+        delBtn.style.color = 'var(--rose)';
+        delBtn.title = 'Remove Category';
+        delBtn.textContent = '✕';
+        delBtn.onclick = () => removeCategory(cat.id);
+
+        row.append(visBtn, dot, nameEl, countEl, delBtn);
+        list.appendChild(row);
+      });
+    }
+
+    function populateCategoryDropdown() {
+      const sel = document.getElementById('inspCategory');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = '';
+      state.categories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat.name;
+        opt.textContent = cat.name;
+        sel.appendChild(opt);
+      });
+      if (state.categories.some(c => c.name === prev)) sel.value = prev;
+    }
+
+    function addCategory() {
+      const nameInput = document.getElementById('newCatName');
+      const colorInput = document.getElementById('newCatColor');
+      const name = nameInput.value.trim();
+      if (!name) return showToast('Enter a category name');
+      if (state.categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+        return showToast('Category already exists');
+      }
+      const newCat = {
+        id: `cat-${Date.now()}`,
+        name,
+        color: colorInput.value || '#38bdf8',
+        visible: true
+      };
+      state.categories.push(newCat);
+      state.sim.activeCategories.add(newCat.name);
+      nameInput.value = '';
+      pushHistory();
+      renderCategoryManager();
+      populateCategoryDropdown();
+      updateUI();
+      showToast(`Added category "${name}"`);
+    }
+
+    function removeCategory(id) {
+      if (state.categories.length <= 1) {
+        return showToast('Cannot delete the last remaining category');
+      }
+      const idx = state.categories.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      const removed = state.categories[idx];
+      state.categories.splice(idx, 1);
+      const fallback = state.categories[0];
+
+      // Reassign any elements using the removed category
+      state.elements.forEach(el => {
+        if (el.category === removed.name) {
+          el.category = fallback.name;
+          el.color = fallback.color;
+        }
+      });
+
+      syncActiveSimCategories();
+      pushHistory();
+      renderCategoryManager();
+      populateCategoryDropdown();
+      updateUI();
+      showToast(`Removed "${removed.name}" → reassigned to "${fallback.name}"`);
+    }
+
+    function toggleCategoryVisibility(id) {
+      const cat = state.categories.find(c => c.id === id);
+      if (!cat) return;
+      cat.visible = cat.visible === false ? true : false;
+      saveToStorage();
+      renderCategoryManager();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('visible'), 2000);
+    }
+
+    /* =========================================================================
+       Camera & Coordinate Transforms
+       ========================================================================= */
+    function resizeCanvas() {
+      dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+    }
+
+    function worldToScreen(wx, wy) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      return {
+        x: (wx - state.cam.x) * state.cam.zoom + w / 2,
+        y: (wy - state.cam.y) * state.cam.zoom + h / 2
+      };
+    }
+
+    function screenToWorld(sx, sy) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      return {
+        x: (sx - w / 2) / state.cam.zoom + state.cam.x,
+        y: (sy - h / 2) / state.cam.zoom + state.cam.y
+      };
+    }
+
+    function fitToScreen(animate = true) {
+      const pad = 80;
+      const w = Math.max(200, window.innerWidth - pad);
+      const h = Math.max(200, window.innerHeight - pad - 60);
+      const z = Math.min(w / WORLD_W, h / WORLD_H);
+      if (animate) {
+        animateCamera(WORLD_W / 2, WORLD_H / 2, z);
+      } else {
+        state.cam.x = state.cam.targetX = WORLD_W / 2;
+        state.cam.y = state.cam.targetY = WORLD_H / 2;
+        state.cam.zoom = state.cam.targetZoom = z;
+        state.cam.animating = false;
+      }
+      updateZoomLabel();
+    }
+
+    function animateCamera(tx, ty, tz) {
+      state.cam.targetX = tx;
+      state.cam.targetY = ty;
+      state.cam.targetZoom = Math.max(0.25, Math.min(5, tz));
+      state.cam.animating = true;
+    }
+
+    function zoomBy(factor, pivotSx = window.innerWidth / 2, pivotSy = window.innerHeight / 2) {
+      const before = screenToWorld(pivotSx, pivotSy);
+      const newZoom = Math.max(0.25, Math.min(5, state.cam.zoom * factor));
+      state.cam.zoom = state.cam.targetZoom = newZoom;
+      const after = screenToWorld(pivotSx, pivotSy);
+      state.cam.x += before.x - after.x;
+      state.cam.y += before.y - after.y;
+      state.cam.targetX = state.cam.x;
+      state.cam.targetY = state.cam.y;
+      state.cam.animating = false;
+      updateZoomLabel();
+    }
+
+    function updateZoomLabel() {
+      document.getElementById('zoomLabel').textContent = Math.round(state.cam.zoom * 100) + '%';
+    }
+
+    /* =========================================================================
+       Geometry Math (Distance, Projection, Point-in-Polygon, Snapping)
+       ========================================================================= */
+    function dist(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function projectPointToSegment(p, a, b) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return { x: a.x, y: a.y, dist: dist(p, a) };
+      let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      const proj = { x: a.x + t * dx, y: a.y + t * dy };
+      return { x: proj.x, y: proj.y, dist: dist(p, proj) };
+    }
+
+    function pointInPolygon(p, pts) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i].x, yi = pts[i].y;
+        const xj = pts[j].x, yj = pts[j].y;
+        const intersect = ((yi > p.y) !== (yj > p.y)) &&
+          (p.x < (xj - xi) * (p.y - yi) / ((yj - yi) || 1e-9) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function getElementCenter(el) {
+      if (el.type === 'fix' || el.type === 'navaid') return { x: el.x, y: el.y };
+      const pts = el.points || [];
+      if (!pts.length) return { x: WORLD_W / 2, y: WORLD_H / 2 };
+      if (el.type === 'line') {
+        const mid = Math.floor(pts.length / 2);
+        if (pts.length % 2 === 1) return { x: pts[mid].x, y: pts[mid].y };
+        return { x: (pts[mid - 1].x + pts[mid].x) / 2, y: (pts[mid - 1].y + pts[mid].y) / 2 };
+      }
+      let sx = 0, sy = 0;
+      pts.forEach(p => { sx += p.x; sy += p.y; });
+      return { x: sx / pts.length, y: sy / pts.length };
+    }
+
+    function hitTestElement(el, worldPt, generous = false) {
+      const tolPoint = (generous ? 24 : 16) / state.cam.zoom;
+      const tolLine = (generous ? 18 : 11) / state.cam.zoom;
+      if (el.type === 'fix' || el.type === 'navaid') {
+        return dist(worldPt, el) <= tolPoint;
+      }
+      if (el.type === 'line') {
+        for (let i = 0; i < el.points.length - 1; i++) {
+          if (projectPointToSegment(worldPt, el.points[i], el.points[i + 1]).dist <= tolLine) return true;
+        }
+        return false;
+      }
+      if (el.type === 'polygon') {
+        return pointInPolygon(worldPt, el.points);
+      }
+      return false;
+    }
+
+    function findTopElementAt(worldPt, generous = false) {
+      // Priority: Fixes/NAVAIDs -> Airways -> Polygons
+      const order = ['fix', 'navaid', 'line', 'polygon'];
+      for (const type of order) {
+        for (let i = state.elements.length - 1; i >= 0; i--) {
+          const el = state.elements[i];
+          if (state.appMode === 'editor' && !isCategoryVisible(el.category)) continue;
+          if (el.type === type && hitTestElement(el, worldPt, generous)) return el;
+        }
+      }
+      return null;
+    }
+
+    function findSnapPoint(worldPt, excludeId = null) {
+      if (!state.snapEnabled) return null;
+      const snapRadius = 14 / state.cam.zoom;
+      let best = null;
+      let bestDist = snapRadius;
+
+      for (const el of state.elements) {
+        if (el.id === excludeId) continue;
+        if (el.type === 'fix' || el.type === 'navaid') {
+          const d = dist(worldPt, el);
+          if (d < bestDist) { bestDist = d; best = { x: el.x, y: el.y, kind: 'point' }; }
+        } else if (el.points) {
+          for (const pt of el.points) {
+            const d = dist(worldPt, pt);
+            if (d < bestDist) { bestDist = d; best = { x: pt.x, y: pt.y, kind: 'vertex' }; }
+          }
+        }
+      }
+      if (best) return best;
+
+      // Edge snapping (slightly tighter priority than vertices)
+      for (const el of state.elements) {
+        if (el.id === excludeId || !el.points) continue;
+        const count = el.type === 'polygon' ? el.points.length : el.points.length - 1;
+        for (let i = 0; i < count; i++) {
+          const a = el.points[i];
+          const b = el.points[(i + 1) % el.points.length];
+          const proj = projectPointToSegment(worldPt, a, b);
+          if (proj.dist < bestDist) {
+            bestDist = proj.dist;
+            best = { x: proj.x, y: proj.y, kind: 'edge' };
+          }
+        }
+      }
+      return best;
+    }
+
+    function getElementById(id) {
+      return state.elements.find(e => e.id === id) || null;
+    }
+
+    /* =========================================================================
+       Rendering Engine (High-DPI Radar Scope)
+       ========================================================================= */
+    function renderLoop(now) {
+      // Smooth camera interpolation
+      if (state.cam.animating) {
+        const k = 0.14;
+        state.cam.x += (state.cam.targetX - state.cam.x) * k;
+        state.cam.y += (state.cam.targetY - state.cam.y) * k;
+        state.cam.zoom += (state.cam.targetZoom - state.cam.zoom) * k;
+        updateZoomLabel();
+        if (Math.abs(state.cam.x - state.cam.targetX) < 0.5 &&
+            Math.abs(state.cam.y - state.cam.targetY) < 0.5 &&
+            Math.abs(state.cam.zoom - state.cam.targetZoom) < 0.002) {
+          state.cam.x = state.cam.targetX;
+          state.cam.y = state.cam.targetY;
+          state.cam.zoom = state.cam.targetZoom;
+          state.cam.animating = false;
+        }
+      }
+
+      draw(now || performance.now());
+      requestAnimationFrame(renderLoop);
+    }
+
+    function draw(now) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Deep radar background
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(state.cam.zoom, state.cam.zoom);
+      ctx.translate(-state.cam.x, -state.cam.y);
+
+      // 1. Base Map (Custom Image Only)
+      if (state.customImageObj) {
+        drawCustomMapImage();
+      }
+
+      // Toggle unobtrusive empty-state hint
+      const emptyHint = document.getElementById('emptyHint');
+      if (emptyHint) {
+        emptyHint.classList.toggle('visible', !state.customImageObj && state.elements.length === 0);
+      }
+
+      // 2. Elements (Polygons -> Lines -> Fixes/NAVAIDs)
+      const showLabels = state.appMode === 'editor'
+        ? true
+        : state.sim.studyPeek;
+
+      const activeTargetId = getActiveSimTargetId();
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+
+      const visibleElements = state.appMode === 'editor'
+        ? state.elements.filter(e => isCategoryVisible(e.category))
+        : state.elements;
+
+      const polygons = visibleElements.filter(e => e.type === 'polygon');
+      const lines = visibleElements.filter(e => e.type === 'line');
+      const points = visibleElements.filter(e => e.type === 'fix' || e.type === 'navaid');
+
+      for (const el of polygons) drawElement(el, showLabels, activeTargetId, pulse);
+      for (const el of lines) drawElement(el, showLabels, activeTargetId, pulse);
+      for (const el of points) drawElement(el, showLabels, activeTargetId, pulse);
+
+      // 4. Editor Active Drawing Preview
+      if (state.appMode === 'editor' && state.drawingPoints.length > 0) {
+        drawActiveShapePreview();
+      }
+
+      // 5. Editor Selected Vertex & Midpoint Handles
+      if (state.appMode === 'editor' && state.selectedId) {
+        const sel = getElementById(state.selectedId);
+        if (sel && (sel.type === 'line' || sel.type === 'polygon')) {
+          drawGeometryHandles(sel);
+        }
+      }
+
+      // 6. Editor Snap Indicator Ring
+      if (state.appMode === 'editor' && state.snapTarget) {
+        const r = 8 / state.cam.zoom;
+        ctx.beginPath();
+        ctx.arc(state.snapTarget.x, state.snapTarget.y, r, 0, Math.PI * 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2 / state.cam.zoom;
+        ctx.stroke();
+      }
+
+      // 7. Simulator Locate Miss / Hit Visuals
+      if (state.appMode === 'simulator' && state.sim.mode === 'locate' && state.sim.lastResult && state.sim.lastClickWorld) {
+        drawLocateFeedbackOverlay();
+      }
+
+      ctx.restore();
+    }
+
+    function drawCustomMapImage() {
+      const img = state.customImageObj;
+      const scale = Math.min(WORLD_W / img.width, WORLD_H / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      const dx = (WORLD_W - dw) / 2;
+      const dy = (WORLD_H - dh) / 2;
+
+      ctx.save();
+      ctx.globalAlpha = state.mapSettings.opacity;
+      const inv = state.mapSettings.invert ? 'invert(1) hue-rotate(180deg) ' : '';
+      ctx.filter = `${inv}brightness(${state.mapSettings.brightness})`;
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    function getActiveSimTargetId() {
+      if (state.appMode !== 'simulator') return null;
+      if (state.sim.mode === 'explore') return state.sim.exploreSelectedId || state.hoveredId;
+      if (state.sim.sessionComplete || !state.sim.queue.length) return null;
+      if (state.sim.mode === 'identify') return state.sim.queue[state.sim.currentIndex];
+      if (state.sim.mode === 'locate' && state.sim.awaitingNext) return state.sim.queue[state.sim.currentIndex];
+      return null;
+    }
+
+    function drawElement(el, showLabels, activeTargetId, pulse) {
+      const isSelected = state.appMode === 'editor' && state.selectedId === el.id;
+      const isHovered = state.hoveredId === el.id;
+      const isSimHighlight = activeTargetId === el.id;
+      const isLocateReveal = state.appMode === 'simulator' && state.sim.mode === 'locate' && state.sim.awaitingNext && isSimHighlight;
+
+      const baseColor = el.color || getCategoryColor(el.category);
+      const strokeColor = isLocateReveal ? '#10b981' : (isSimHighlight ? '#38bdf8' : baseColor);
+      const z = state.cam.zoom;
+
+      ctx.save();
+
+      if (el.type === 'polygon' && el.points && el.points.length >= 3) {
+        ctx.beginPath();
+        ctx.moveTo(el.points[0].x, el.points[0].y);
+        for (let i = 1; i < el.points.length; i++) ctx.lineTo(el.points[i].x, el.points[i].y);
+        ctx.closePath();
+
+        const alpha = isSimHighlight ? (0.20 + pulse * 0.14) : (isSelected || isHovered ? 0.22 : 0.10);
+        ctx.fillStyle = hexToRgba(strokeColor, alpha);
+        ctx.fill();
+
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = (isSimHighlight ? 3.2 : (isSelected ? 2.6 : 1.6)) / z;
+        if (isSimHighlight) {
+          ctx.shadowColor = strokeColor;
+          ctx.shadowBlur = 16;
+        }
+        ctx.stroke();
+      } else if (el.type === 'line' && el.points && el.points.length >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(el.points[0].x, el.points[0].y);
+        for (let i = 1; i < el.points.length; i++) ctx.lineTo(el.points[i].x, el.points[i].y);
+
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = (isSimHighlight ? 4.2 : (isSelected || isHovered ? 3.2 : 2.1)) / z;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (isSimHighlight) {
+          ctx.shadowColor = strokeColor;
+          ctx.shadowBlur = 16;
+        }
+        ctx.stroke();
+      } else if (el.type === 'fix') {
+        const r = (isSimHighlight ? 9 : 6.5) / z;
+        if (isSimHighlight) {
+          ctx.beginPath();
+          ctx.arc(el.x, el.y, (14 + pulse * 8) / z, 0, Math.PI * 2);
+          ctx.strokeStyle = hexToRgba(strokeColor, 0.55);
+          ctx.lineWidth = 2 / z;
+          ctx.stroke();
+        }
+        // Triangle symbol for ATC Fix
+        ctx.beginPath();
+        ctx.moveTo(el.x, el.y - r);
+        ctx.lineTo(el.x + r * 0.9, el.y + r * 0.75);
+        ctx.lineTo(el.x - r * 0.9, el.y + r * 0.75);
+        ctx.closePath();
+        ctx.fillStyle = isSelected || isSimHighlight ? strokeColor : '#090d16';
+        ctx.fill();
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2 / z;
+        ctx.stroke();
+      } else if (el.type === 'navaid') {
+        const r = (isSimHighlight ? 10 : 7.5) / z;
+        if (isSimHighlight) {
+          ctx.beginPath();
+          ctx.arc(el.x, el.y, (15 + pulse * 8) / z, 0, Math.PI * 2);
+          ctx.strokeStyle = hexToRgba(strokeColor, 0.55);
+          ctx.lineWidth = 2 / z;
+          ctx.stroke();
+        }
+        // Double circle + crosshair for Airport/NAVAID
+        ctx.beginPath();
+        ctx.arc(el.x, el.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#090d16';
+        ctx.fill();
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2 / z;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(el.x, el.y, r * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = strokeColor;
+        ctx.fill();
+      }
+
+      // Labels
+      if (showLabels || isLocateReveal) {
+        const center = getElementCenter(el);
+        const fontSize = Math.max(9, Math.min(14, 11.5 / z));
+        ctx.font = `700 ${fontSize}px ${getComputedStyle(document.body).getPropertyValue('--font-mono')}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const offsetY = (el.type === 'fix' || el.type === 'navaid') ? -15 / z : 0;
+        const text = el.name || 'UNNAMED';
+        const metrics = ctx.measureText(text);
+        const padX = 5 / z, padY = 3 / z;
+        const bw = metrics.width + padX * 2;
+        const bh = fontSize + padY * 2;
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(9, 13, 22, 0.82)';
+        ctx.fillRect(center.x - bw / 2, center.y + offsetY - bh / 2, bw, bh);
+        ctx.fillStyle = isSelected || isSimHighlight ? '#ffffff' : strokeColor;
+        ctx.fillText(text, center.x, center.y + offsetY);
+      }
+
+      ctx.restore();
+    }
+
+    function drawActiveShapePreview() {
+      const pts = state.drawingPoints;
+      const cursor = state.snapTarget || state.mouseWorld;
+      const z = state.cam.zoom;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.lineTo(cursor.x, cursor.y);
+      if (state.tool === 'sector' && pts.length >= 2) {
+        ctx.fillStyle = 'rgba(167, 139, 250, 0.14)';
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2 / z;
+      ctx.setLineDash([6 / z, 4 / z]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < pts.length; i++) {
+        ctx.beginPath();
+        ctx.arc(pts[i].x, pts[i].y, (i === 0 ? 5.5 : 4) / z, 0, Math.PI * 2);
+        ctx.fillStyle = i === 0 ? '#10b981' : '#38bdf8';
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawGeometryHandles(el) {
+      const z = state.cam.zoom;
+      const pts = el.points;
+      const segCount = el.type === 'polygon' ? pts.length : pts.length - 1;
+
+      ctx.save();
+      // Midpoint "+" ghost handles
+      for (let i = 0; i < segCount; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const r = 6 / z;
+        ctx.beginPath();
+        ctx.arc(mx, my, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 1.4 / z;
+        ctx.stroke();
+
+        // Tiny plus sign
+        const p = 3 / z;
+        ctx.beginPath();
+        ctx.moveTo(mx - p, my); ctx.lineTo(mx + p, my);
+        ctx.moveTo(mx, my - p); ctx.lineTo(mx, my + p);
+        ctx.stroke();
+      }
+
+      // Vertex handles
+      for (const pt of pts) {
+        const r = 5.5 / z;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#090d16';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2 / z;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawLocateFeedbackOverlay() {
+      const click = state.sim.lastClickWorld;
+      const res = state.sim.lastResult;
+      const target = getElementById(res.targetId);
+      const z = state.cam.zoom;
+
+      ctx.save();
+      if (res.correct) {
+        ctx.beginPath();
+        ctx.arc(click.x, click.y, 16 / z, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+        ctx.fill();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.5 / z;
+        ctx.stroke();
+      } else {
+        if (target) {
+          const center = getElementCenter(target);
+          ctx.beginPath();
+          ctx.setLineDash([6 / z, 5 / z]);
+          ctx.moveTo(click.x, click.y);
+          ctx.lineTo(center.x, center.y);
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 2 / z;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        // Red X marker at user click
+        const s = 7 / z;
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.8 / z;
+        ctx.beginPath();
+        ctx.moveTo(click.x - s, click.y - s); ctx.lineTo(click.x + s, click.y + s);
+        ctx.moveTo(click.x + s, click.y - s); ctx.lineTo(click.x - s, click.y + s);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function hexToRgba(hex, alpha) {
+      const h = hex.replace('#', '');
+      const bigint = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+      const r = (bigint >> 16) & 255;
+      const g = (bigint >> 8) & 255;
+      const b = bigint & 255;
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    /* =========================================================================
+       Pointer, Touch & Keyboard Events
+       ========================================================================= */
+    function bindEvents() {
+      window.addEventListener('resize', resizeCanvas);
+
+      // Mouse wheel zoom toward cursor
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        zoomBy(factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      // Pointer / Mouse events
+      canvas.addEventListener('mousedown', onPointerDown);
+      window.addEventListener('mousemove', onPointerMove);
+      window.addEventListener('mouseup', onPointerUp);
+      canvas.addEventListener('dblclick', onDoubleClick);
+      canvas.addEventListener('contextmenu', onContextMenu);
+
+      // Touch pinch-to-zoom & pan
+      let activeTouches = new Map();
+      let lastPinchDist = null;
+      let lastPinchMid = null;
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+        if (activeTouches.size === 1) {
+          const t = e.touches[0];
+          onPointerDown({ button: 0, clientX: t.clientX, clientY: t.clientY, isTouch: true });
+        } else if (activeTouches.size === 2) {
+          state.dragging = null;
+          const pts = Array.from(activeTouches.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          lastPinchMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+        if (activeTouches.size === 1) {
+          const t = e.touches[0];
+          onPointerMove({ clientX: t.clientX, clientY: t.clientY });
+        } else if (activeTouches.size === 2) {
+          const pts = Array.from(activeTouches.values());
+          const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+          if (lastPinchDist && lastPinchMid) {
+            const factor = d / lastPinchDist;
+            zoomBy(factor, mid.x, mid.y);
+            state.cam.x -= (mid.x - lastPinchMid.x) / state.cam.zoom;
+            state.cam.y -= (mid.y - lastPinchMid.y) / state.cam.zoom;
+            state.cam.targetX = state.cam.x;
+            state.cam.targetY = state.cam.y;
+          }
+          lastPinchDist = d;
+          lastPinchMid = mid;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+        if (activeTouches.size < 2) { lastPinchDist = null; lastPinchMid = null; }
+        if (activeTouches.size === 0) onPointerUp();
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+
+        if (e.code === 'Space' && !inInput) {
+          e.preventDefault();
+          if (state.appMode === 'simulator' && state.sim.awaitingNext) {
+            handleFeedbackAction();
+            return;
+          }
+          state.spaceDown = true;
+          canvas.style.cursor = 'grab';
+        }
+
+        if (e.key === 'Enter') {
+          if (state.appMode === 'simulator' && state.sim.awaitingNext) {
+            e.preventDefault();
+            handleFeedbackAction();
+            return;
+          }
+          if (state.appMode === 'simulator' && state.sim.mode === 'identify' && state.sim.inputMode === 'type' && document.activeElement.id === 'identifyTypeInput') {
+            e.preventDefault();
+            submitTypedIdentify();
+            return;
+          }
+          if (state.appMode === 'editor' && state.drawingPoints.length > 0) {
+            e.preventDefault();
+            finishDrawing();
+            return;
+          }
+        }
+
+        if (e.key === 'Escape') {
+          if (state.drawingPoints.length > 0) {
+            state.drawingPoints = [];
+            showToast('Drawing cancelled');
+          } else {
+            selectElement(null);
+            toggleSettings(false);
+            toggleCategoriesPopover(false);
+          }
+          return;
+        }
+
+        if (inInput) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redo(); else undo();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redo();
+          return;
+        }
+
+        if (state.appMode === 'editor') {
+          const k = e.key.toLowerCase();
+          if (k === 'v') setTool('select');
+          else if (k === 'h') setTool('pan');
+          else if (k === 'p') setTool('fix');
+          else if (k === 'l') setTool('airway');
+          else if (k === 'g') setTool('sector');
+          else if (k === 'a') setTool('navaid');
+          else if (k === 's') toggleSnap();
+          else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) {
+            e.preventDefault();
+            deleteSelected();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          state.spaceDown = false;
+          updateCursor();
+        }
+      });
+
+      // Drag & Drop Image or JSON onto Canvas
+      const dropOverlay = document.getElementById('dropOverlay');
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.add('visible');
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget === null) dropOverlay.classList.remove('visible');
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.remove('visible');
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        if (file.type.startsWith('image/')) {
+          readImageFile(file);
+        } else if (file.name.endsWith('.json') || file.type === 'application/json') {
+          readJSONFile(file);
+        }
+      });
+    }
+
+    function onPointerDown(e) {
+      const worldPt = screenToWorld(e.clientX, e.clientY);
+      state.mouseWorld = worldPt;
+
+      // Middle click, Space+drag, or Pan tool
+      if (e.button === 1 || state.spaceDown || (state.appMode === 'editor' && state.tool === 'pan')) {
+        state.dragging = { kind: 'pan', startSx: e.clientX, startSy: e.clientY, startCamX: state.cam.x, startCamY: state.cam.y };
+        state.cam.animating = false;
+        return;
+      }
+
+      if (e.button !== 0) return;
+
+      // SIMULATOR MODE CLICKS
+      if (state.appMode === 'simulator') {
+        if (state.sim.mode === 'locate' && !state.sim.awaitingNext && !state.sim.sessionComplete) {
+          handleLocateClick(worldPt);
+          return;
+        }
+        if (state.sim.mode === 'explore') {
+          const hit = findTopElementAt(worldPt, true);
+          state.sim.exploreSelectedId = hit ? hit.id : null;
+          updateExploreCard(hit);
+          if (!hit) {
+            state.dragging = { kind: 'pan', startSx: e.clientX, startSy: e.clientY, startCamX: state.cam.x, startCamY: state.cam.y };
+          }
+          return;
+        }
+        // In Identify mode, dragging canvas pans smoothly
+        state.dragging = { kind: 'pan', startSx: e.clientX, startSy: e.clientY, startCamX: state.cam.x, startCamY: state.cam.y };
+        return;
+      }
+
+      // EDITOR MODE CLICKS
+      const snapPt = findSnapPoint(worldPt);
+      const pt = snapPt || worldPt;
+
+      if (state.tool === 'fix' || state.tool === 'navaid') {
+        const isNav = state.tool === 'navaid';
+        const catName = getDefaultCategoryForTool(state.tool);
+        const newEl = {
+          id: `${state.tool}-${Date.now()}`,
+          type: state.tool,
+          name: getNextGenericName(isNav ? 'NAVAID' : 'FIX'),
+          aliases: [],
+          category: catName,
+          color: getCategoryColor(catName),
+          notes: '',
+          x: Math.round(pt.x),
+          y: Math.round(pt.y)
+        };
+        state.elements.push(newEl);
+        selectElement(newEl.id);
+        pushHistory();
+        renderCategoryManager();
+        showToast(`Added ${newEl.name}`);
+        return;
+      }
+
+      if (state.tool === 'airway' || state.tool === 'sector') {
+        // Close polygon if clicking near first vertex
+        if (state.tool === 'sector' && state.drawingPoints.length >= 3 && dist(pt, state.drawingPoints[0]) <= 14 / state.cam.zoom) {
+          finishDrawing();
+          return;
+        }
+        state.drawingPoints.push({ x: Math.round(pt.x), y: Math.round(pt.y) });
+        return;
+      }
+
+      if (state.tool === 'select') {
+        // 1. Check vertex & midpoint handles of currently selected line/polygon
+        if (state.selectedId) {
+          const sel = getElementById(state.selectedId);
+          if (sel && (sel.type === 'line' || sel.type === 'polygon')) {
+            const handleTol = 11 / state.cam.zoom;
+            // Vertices
+            for (let i = 0; i < sel.points.length; i++) {
+              if (dist(worldPt, sel.points[i]) <= handleTol) {
+                state.dragging = { kind: 'vertex', elId: sel.id, index: i, moved: false };
+                return;
+              }
+            }
+            // Midpoints (insert new vertex)
+            const segCount = sel.type === 'polygon' ? sel.points.length : sel.points.length - 1;
+            for (let i = 0; i < segCount; i++) {
+              const a = sel.points[i];
+              const b = sel.points[(i + 1) % sel.points.length];
+              const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+              if (dist(worldPt, mid) <= handleTol) {
+                sel.points.splice(i + 1, 0, { x: Math.round(mid.x), y: Math.round(mid.y) });
+                state.dragging = { kind: 'vertex', elId: sel.id, index: i + 1, moved: true };
+                pushHistory();
+                return;
+              }
+            }
+          }
+        }
+
+        // 2. Hit test elements
+        const hit = findTopElementAt(worldPt, false);
+        if (hit) {
+          selectElement(hit.id);
+          state.dragging = {
+            kind: 'element',
+            elId: hit.id,
+            startWorld: { ...worldPt },
+            origX: hit.x,
+            origY: hit.y,
+            origPoints: hit.points ? hit.points.map(p => ({ ...p })) : null,
+            moved: false
+          };
+        } else {
+          selectElement(null);
+          state.dragging = { kind: 'pan', startSx: e.clientX, startSy: e.clientY, startCamX: state.cam.x, startCamY: state.cam.y };
+        }
+      }
+    }
+
+    function onPointerMove(e) {
+      const worldPt = screenToWorld(e.clientX, e.clientY);
+      state.mouseWorld = worldPt;
+
+      if (state.dragging) {
+        if (state.dragging.kind === 'pan') {
+          state.cam.x = state.dragging.startCamX - (e.clientX - state.dragging.startSx) / state.cam.zoom;
+          state.cam.y = state.dragging.startCamY - (e.clientY - state.dragging.startSy) / state.cam.zoom;
+          state.cam.targetX = state.cam.x;
+          state.cam.targetY = state.cam.y;
+          return;
+        }
+        if (state.dragging.kind === 'vertex') {
+          const el = getElementById(state.dragging.elId);
+          if (el) {
+            const snap = findSnapPoint(worldPt, el.id);
+            state.snapTarget = snap;
+            const p = snap || worldPt;
+            el.points[state.dragging.index] = { x: Math.round(p.x), y: Math.round(p.y) };
+            state.dragging.moved = true;
+          }
+          return;
+        }
+        if (state.dragging.kind === 'element') {
+          const el = getElementById(state.dragging.elId);
+          if (el) {
+            const dx = worldPt.x - state.dragging.startWorld.x;
+            const dy = worldPt.y - state.dragging.startWorld.y;
+            if (Math.hypot(dx, dy) > 2 / state.cam.zoom) state.dragging.moved = true;
+            if (el.type === 'fix' || el.type === 'navaid') {
+              const snap = findSnapPoint(worldPt, el.id);
+              state.snapTarget = snap;
+              const p = snap || { x: state.dragging.origX + dx, y: state.dragging.origY + dy };
+              el.x = Math.round(p.x);
+              el.y = Math.round(p.y);
+            } else if (el.points) {
+              el.points = state.dragging.origPoints.map(p => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) }));
+            }
+          }
+          return;
+        }
+      }
+
+      // Hover & Snap preview
+      if (state.appMode === 'editor') {
+        const isDrawTool = ['fix', 'navaid', 'airway', 'sector'].includes(state.tool);
+        state.snapTarget = isDrawTool ? findSnapPoint(worldPt) : null;
+        const hit = findTopElementAt(worldPt, false);
+        state.hoveredId = hit ? hit.id : null;
+      } else if (state.appMode === 'simulator' && state.sim.mode === 'explore') {
+        const hit = findTopElementAt(worldPt, true);
+        state.hoveredId = hit ? hit.id : null;
+        if (!state.sim.exploreSelectedId) updateExploreCard(hit);
+      }
+    }
+
+    function onPointerUp() {
+      if (state.dragging) {
+        if ((state.dragging.kind === 'vertex' || state.dragging.kind === 'element') && state.dragging.moved) {
+          pushHistory();
+        }
+        state.dragging = null;
+        state.snapTarget = null;
+      }
+    }
+
+    function onDoubleClick(e) {
+      if (state.appMode !== 'editor') return;
+      if (state.drawingPoints.length > 0) {
+        finishDrawing();
+        return;
+      }
+      // Double-click vertex to remove it
+      removeVertexAt(screenToWorld(e.clientX, e.clientY));
+    }
+
+    function onContextMenu(e) {
+      e.preventDefault();
+      if (state.appMode === 'editor') {
+        removeVertexAt(screenToWorld(e.clientX, e.clientY));
+      }
+    }
+
+    function removeVertexAt(worldPt) {
+      if (!state.selectedId) return;
+      const sel = getElementById(state.selectedId);
+      if (!sel || !sel.points) return;
+      const minPts = sel.type === 'polygon' ? 3 : 2;
+      if (sel.points.length <= minPts) return;
+      const tol = 12 / state.cam.zoom;
+      for (let i = 0; i < sel.points.length; i++) {
+        if (dist(worldPt, sel.points[i]) <= tol) {
+          sel.points.splice(i, 1);
+          pushHistory();
+          showToast('Vertex removed');
+          return;
+        }
+      }
+    }
+
+    function finishDrawing() {
+      const pts = state.drawingPoints;
+      if (state.tool === 'airway' && pts.length >= 2) {
+        const catName = getDefaultCategoryForTool('airway');
+        const newEl = {
+          id: `line-${Date.now()}`,
+          type: 'line',
+          name: getNextGenericName('AIRWAY'),
+          aliases: [],
+          category: catName,
+          color: getCategoryColor(catName),
+          notes: '',
+          points: pts.map(p => ({ ...p }))
+        };
+        state.elements.push(newEl);
+        selectElement(newEl.id);
+        pushHistory();
+        renderCategoryManager();
+        showToast(`Created ${newEl.name}`);
+      } else if (state.tool === 'sector' && pts.length >= 3) {
+        const catName = getDefaultCategoryForTool('sector');
+        const newEl = {
+          id: `poly-${Date.now()}`,
+          type: 'polygon',
+          name: getNextGenericName('SECTOR'),
+          aliases: [],
+          category: catName,
+          color: getCategoryColor(catName),
+          notes: '',
+          points: pts.map(p => ({ ...p }))
+        };
+        state.elements.push(newEl);
+        selectElement(newEl.id);
+        pushHistory();
+        renderCategoryManager();
+        showToast(`Created ${newEl.name}`);
+      }
+      state.drawingPoints = [];
+      setTool('select');
+    }
+
+    /* =========================================================================
+       Editor UI & Inspector
+       ========================================================================= */
+    function setAppMode(mode) {
+      state.appMode = mode;
+      state.drawingPoints = [];
+      state.dragging = null;
+      document.getElementById('modeEditorBtn').classList.toggle('active', mode === 'editor');
+      document.getElementById('modeSimBtn').classList.toggle('active', mode === 'simulator');
+      if (mode === 'simulator') {
+        selectElement(null);
+        startSimSession();
+      } else {
+        hideFeedbackCard();
+      }
+      updateUI();
+    }
+
+    function setTool(tool) {
+      state.tool = tool;
+      state.drawingPoints = [];
+      document.querySelectorAll('#editorDock .tool-btn[id^="tool-"]').forEach(btn => {
+        if (btn.id !== 'tool-snap') btn.classList.toggle('active', btn.id === `tool-${tool}`);
+      });
+      updateCursor();
+    }
+
+    function updateCursor() {
+      if (state.spaceDown || (state.appMode === 'editor' && state.tool === 'pan')) {
+        canvas.style.cursor = 'grab';
+      } else if (state.appMode === 'editor' && state.tool === 'select') {
+        canvas.style.cursor = 'default';
+      } else {
+        canvas.style.cursor = 'crosshair';
+      }
+    }
+
+    function toggleSnap() {
+      state.snapEnabled = !state.snapEnabled;
+      document.getElementById('tool-snap').classList.toggle('active', state.snapEnabled);
+      showToast(state.snapEnabled ? 'Snapping ON' : 'Snapping OFF');
+    }
+
+    function toggleDock() {
+      state.dockCollapsed = !state.dockCollapsed;
+      document.getElementById('dockCollapseBtn').textContent = state.dockCollapsed ? 'Show Dock' : 'Hide Dock';
+      updateUI();
+    }
+
+    function selectElement(id) {
+      state.selectedId = id;
+      updateInspector();
+    }
+
+    function buildInspectorSwatches() {
+      const wrap = document.getElementById('inspSwatches');
+      wrap.innerHTML = '';
+      SWATCH_COLORS.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = 'swatch';
+        btn.style.background = c;
+        btn.dataset.color = c;
+        btn.onclick = () => updateSelectedField('color', c);
+        wrap.appendChild(btn);
+      });
+    }
+
+    function updateInspector() {
+      const card = document.getElementById('inspectorCard');
+      const el = state.appMode === 'editor' ? getElementById(state.selectedId) : null;
+      if (!el) {
+        card.classList.remove('visible');
+        return;
+      }
+      populateCategoryDropdown();
+      card.classList.add('visible');
+      document.getElementById('inspName').value = el.name || '';
+      document.getElementById('inspAliases').value = (el.aliases || []).join(', ');
+      document.getElementById('inspCategory').value = el.category || (state.categories[0] ? state.categories[0].name : '');
+      document.getElementById('inspNotes').value = el.notes || '';
+      document.querySelectorAll('#inspSwatches .swatch').forEach(s => {
+        s.classList.toggle('active', s.dataset.color === (el.color || getCategoryColor(el.category)));
+      });
+    }
+
+    function updateSelectedField(field, value) {
+      const el = getElementById(state.selectedId);
+      if (!el) return;
+      if (field === 'aliases') {
+        el.aliases = value.split(',').map(s => s.trim()).filter(Boolean);
+      } else if (field === 'category') {
+        el.category = value;
+        el.color = getCategoryColor(value);
+        updateInspector();
+        renderCategoryManager();
+      } else {
+        el[field] = value;
+        if (field === 'color') updateInspector();
+      }
+      saveToStorage();
+    }
+
+    function duplicateSelected() {
+      const el = getElementById(state.selectedId);
+      if (!el) return;
+      const copy = deepClone(el);
+      copy.id = `${el.type}-${Date.now()}`;
+      copy.name = `${el.name} COPY`;
+      if (copy.x !== undefined) { copy.x += 24; copy.y += 24; }
+      if (copy.points) copy.points = copy.points.map(p => ({ x: p.x + 24, y: p.y + 24 }));
+      state.elements.push(copy);
+      selectElement(copy.id);
+      pushHistory();
+      showToast('Element duplicated');
+    }
+
+    function deleteSelected() {
+      if (!state.selectedId) return;
+      state.elements = state.elements.filter(e => e.id !== state.selectedId);
+      selectElement(null);
+      pushHistory();
+      showToast('Element deleted');
+    }
+
+    /* =========================================================================
+       Simulator Engine (Identify, Locate, Explore)
+       ========================================================================= */
+    function setSimMode(mode) {
+      state.sim.mode = mode;
+      document.getElementById('simModeIdentify').classList.toggle('active', mode === 'identify');
+      document.getElementById('simModeLocate').classList.toggle('active', mode === 'locate');
+      document.getElementById('simModeExplore').classList.toggle('active', mode === 'explore');
+      startSimSession();
+    }
+
+    function toggleStudyPeek() {
+      state.sim.studyPeek = !state.sim.studyPeek;
+      document.getElementById('studyPeekBtn').classList.toggle('active', state.sim.studyPeek);
+    }
+
+    function toggleSimCategory(cat) {
+      if (state.sim.activeCategories.has(cat)) {
+        if (state.sim.activeCategories.size === 1) return; // keep at least 1
+        state.sim.activeCategories.delete(cat);
+      } else {
+        state.sim.activeCategories.add(cat);
+      }
+      startSimSession();
+    }
+
+    function startSimSession(onlyIds = null) {
+      const pool = state.elements.filter(el => {
+        if (onlyIds) return onlyIds.has(el.id);
+        return state.sim.activeCategories.has(el.category);
+      });
+
+      // Shuffle
+      const ids = pool.map(e => e.id);
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+      }
+
+      state.sim.queue = ids;
+      state.sim.currentIndex = 0;
+      state.sim.correctCount = 0;
+      state.sim.answeredCount = 0;
+      state.sim.streak = 0;
+      if (!onlyIds) state.sim.missedIds.clear();
+      state.sim.awaitingNext = false;
+      state.sim.sessionComplete = ids.length === 0;
+      state.sim.lastClickWorld = null;
+      state.sim.lastResult = null;
+      state.sim.exploreSelectedId = null;
+
+      hideFeedbackCard();
+      updateExploreCard(null);
+      updateUI();
+
+      if (state.sim.mode === 'identify' && ids.length > 0) {
+        panToElementIfNeeded(getElementById(ids[0]));
+      }
+    }
+
+    function startMissedSession() {
+      if (state.sim.missedIds.size === 0) return;
+      startSimSession(new Set(state.sim.missedIds));
+    }
+
+    function panToElementIfNeeded(el) {
+      if (!el) return;
+      const c = getElementCenter(el);
+      const scr = worldToScreen(c.x, c.y);
+      const margin = 120;
+      if (scr.x < margin || scr.x > window.innerWidth - margin || scr.y < margin || scr.y > window.innerHeight - 180) {
+        animateCamera(c.x, c.y, Math.max(state.cam.zoom, 0.85));
+      }
+    }
+
+    function setIdentifyInputMode(mode) {
+      state.sim.inputMode = mode;
+      document.getElementById('inputModePills').classList.toggle('active', mode === 'pills');
+      document.getElementById('inputModeType').classList.toggle('active', mode === 'type');
+      document.getElementById('identifyPillsArea').style.display = mode === 'pills' ? 'flex' : 'none';
+      document.getElementById('identifyTypeArea').style.display = mode === 'type' ? 'flex' : 'none';
+      if (mode === 'type') {
+        const inp = document.getElementById('identifyTypeInput');
+        inp.value = '';
+        setTimeout(() => inp.focus(), 20);
+      }
+    }
+
+    function renderIdentifyDock() {
+      // Category tabs
+      const tabsWrap = document.getElementById('identifyCatTabs');
+      tabsWrap.innerHTML = '';
+
+      if (state.sim.pillCategory !== 'ALL') {
+        const backBtn = document.createElement('button');
+        backBtn.className = 'chip';
+        backBtn.textContent = '← All';
+        backBtn.onclick = () => { state.sim.pillCategory = 'ALL'; renderIdentifyDock(); };
+        tabsWrap.appendChild(backBtn);
+      }
+
+      ['ALL', ...state.categories.map(c => c.name)].forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'chip' + (state.sim.pillCategory === cat ? ' active' : '');
+        btn.textContent = cat;
+        btn.onclick = () => { state.sim.pillCategory = cat; renderIdentifyDock(); };
+        tabsWrap.appendChild(btn);
+      });
+
+      // Alphabetically sorted pills
+      const pillsWrap = document.getElementById('identifyPillsArea');
+      pillsWrap.innerHTML = '';
+      const items = state.elements
+        .filter(e => state.sim.pillCategory === 'ALL' || e.category === state.sim.pillCategory)
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      items.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = 'answer-pill';
+        btn.textContent = item.name;
+        btn.onclick = () => submitIdentifyAnswer(item.name);
+        pillsWrap.appendChild(btn);
+      });
+    }
+
+    function submitTypedIdentify() {
+      const inp = document.getElementById('identifyTypeInput');
+      const val = inp.value.trim();
+      if (!val || state.sim.awaitingNext || state.sim.sessionComplete) return;
+      submitIdentifyAnswer(val);
+      inp.value = '';
+    }
+
+    function normalizeAnswer(str) {
+      return String(str || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    }
+
+    function submitIdentifyAnswer(submitted) {
+      if (state.sim.awaitingNext || state.sim.sessionComplete) return;
+      const target = getElementById(state.sim.queue[state.sim.currentIndex]);
+      if (!target) return;
+
+      const normSub = normalizeAnswer(submitted);
+      const valid = [target.name, ...(target.aliases || [])].map(normalizeAnswer);
+      const correct = valid.includes(normSub);
+
+      recordSimOutcome(correct, target, submitted);
+    }
+
+    function handleLocateClick(worldPt) {
+      const target = getElementById(state.sim.queue[state.sim.currentIndex]);
+      if (!target) return;
+
+      const correct = hitTestElement(target, worldPt, true);
+      state.sim.lastClickWorld = worldPt;
+      state.sim.lastResult = { correct, targetId: target.id };
+
+      recordSimOutcome(correct, target, null);
+    }
+
+    function recordSimOutcome(correct, target, submitted) {
+      state.sim.answeredCount++;
+      if (correct) {
+        state.sim.correctCount++;
+        state.sim.streak++;
+      } else {
+        state.sim.streak = 0;
+        state.sim.missedIds.add(target.id);
+      }
+      state.sim.awaitingNext = true;
+
+      const isLast = state.sim.currentIndex >= state.sim.queue.length - 1;
+      const card = document.getElementById('feedbackCard');
+      const statusEl = document.getElementById('feedbackStatus');
+      const bodyEl = document.getElementById('feedbackBody');
+      const btn = document.getElementById('feedbackActionBtn');
+
+      card.className = 'glass feedback-card visible ' + (correct ? 'correct' : 'incorrect');
+      statusEl.className = 'feedback-status ' + (correct ? 'correct' : 'incorrect');
+      statusEl.textContent = correct ? '✓ Correct' : '✕ Incorrect';
+
+      let html = '';
+      if (state.sim.mode === 'identify') {
+        html = correct
+          ? `Identified <strong>${target.name}</strong> (${target.category}).`
+          : `Submitted <strong>${escapeHtml(submitted)}</strong> · Correct answer: <strong>${target.name}</strong>.`;
+      } else {
+        html = correct
+          ? `Located <strong>${target.name}</strong> (${target.category}).`
+          : `Missed <strong>${target.name}</strong> — highlighted in emerald on the scope.`;
+      }
+      if (target.notes) html += `<div style="margin-top:4px; color:var(--text-muted); font-size:11px;">${escapeHtml(target.notes)}</div>`;
+      bodyEl.innerHTML = html;
+
+      if (isLast) {
+        btn.textContent = 'View Summary';
+      } else {
+        btn.textContent = state.sim.mode === 'identify' ? 'Next Identify' : 'Next Locate';
+      }
+
+      updateSimHUD();
+    }
+
+    function handleFeedbackAction() {
+      if (state.sim.sessionComplete) {
+        if (state.sim.missedIds.size > 0) startMissedSession();
+        else startSimSession();
+        return;
+      }
+
+      if (state.sim.currentIndex >= state.sim.queue.length - 1) {
+        // Show session completion summary
+        state.sim.sessionComplete = true;
+        state.sim.awaitingNext = true;
+        const pct = state.sim.answeredCount ? Math.round((state.sim.correctCount / state.sim.answeredCount) * 100) : 0;
+        const card = document.getElementById('feedbackCard');
+        const statusEl = document.getElementById('feedbackStatus');
+        const bodyEl = document.getElementById('feedbackBody');
+        const btn = document.getElementById('feedbackActionBtn');
+
+        card.className = 'glass feedback-card visible complete';
+        statusEl.className = 'feedback-status complete';
+        statusEl.textContent = 'Session Complete';
+        bodyEl.innerHTML = `Score: <strong>${state.sim.correctCount} / ${state.sim.answeredCount}</strong> (${pct}%).` +
+          (state.sim.missedIds.size > 0 ? ` ${state.sim.missedIds.size} item(s) missed.` : ' Perfect run!');
+        btn.textContent = state.sim.missedIds.size > 0 ? 'Retry Missed' : 'New Session';
+        updateSimHUD();
+        return;
+      }
+
+      state.sim.currentIndex++;
+      state.sim.awaitingNext = false;
+      state.sim.lastClickWorld = null;
+      state.sim.lastResult = null;
+      hideFeedbackCard();
+      updateUI();
+
+      if (state.sim.mode === 'identify') {
+        panToElementIfNeeded(getElementById(state.sim.queue[state.sim.currentIndex]));
+        if (state.sim.inputMode === 'type') {
+          setTimeout(() => document.getElementById('identifyTypeInput').focus(), 20);
+        }
+      }
+    }
+
+    function hideFeedbackCard() {
+      document.getElementById('feedbackCard').classList.remove('visible');
+    }
+
+    function updateExploreCard(el) {
+      const card = document.getElementById('exploreCard');
+      if (!el || state.appMode !== 'simulator' || state.sim.mode !== 'explore') {
+        card.classList.remove('visible');
+        return;
+      }
+      card.classList.add('visible');
+      document.getElementById('exploreCat').textContent = el.category;
+      document.getElementById('exploreType').textContent = el.type.toUpperCase();
+      document.getElementById('exploreName').textContent = el.name;
+      document.getElementById('exploreAliases').textContent = el.aliases && el.aliases.length ? `Aliases: ${el.aliases.join(', ')}` : '';
+      document.getElementById('exploreNotes').textContent = el.notes || 'No additional notes.';
+    }
+
+    function updateSimHUD() {
+      const total = state.sim.queue.length;
+      const cur = Math.min(state.sim.currentIndex + (state.sim.awaitingNext ? 1 : 0), total);
+      document.getElementById('hudProgress').textContent = `${cur} / ${total}`;
+      const acc = state.sim.answeredCount ? Math.round((state.sim.correctCount / state.sim.answeredCount) * 100) + '%' : '--%';
+      document.getElementById('hudAccuracy').textContent = acc;
+      document.getElementById('hudStreak').textContent = state.sim.streak;
+      document.getElementById('retryMissedBtn').style.display = state.sim.missedIds.size > 0 ? 'inline-block' : 'none';
+    }
+
+    function updateUI() {
+      const isEditor = state.appMode === 'editor';
+      document.getElementById('simHudPanel').classList.toggle('visible', !isEditor);
+      document.getElementById('editorDock').style.display = (isEditor && !state.dockCollapsed) ? 'flex' : 'none';
+
+      const showIdentifyDock = !isEditor && state.sim.mode === 'identify' && !state.dockCollapsed;
+      document.getElementById('simIdentifyDock').style.display = showIdentifyDock ? 'flex' : 'none';
+      document.getElementById('dockCollapseBtn').style.display = (isEditor || state.sim.mode === 'identify') ? 'block' : 'none';
+
+      // Locate prompt badge
+      const locatePrompt = document.getElementById('locatePrompt');
+      if (!isEditor && state.sim.mode === 'locate' && !state.sim.sessionComplete && state.sim.queue.length > 0) {
+        const target = getElementById(state.sim.queue[state.sim.currentIndex]);
+        if (target) {
+          document.getElementById('locateTag').textContent = `LOCATE ${target.category}`;
+          document.getElementById('locateTarget').textContent = target.name;
+          locatePrompt.classList.add('visible');
+        }
+      } else {
+        locatePrompt.classList.remove('visible');
+      }
+
+      if (!isEditor) {
+        // Render category filter chips
+        const filterWrap = document.getElementById('simCategoryFilters');
+        filterWrap.innerHTML = '';
+        state.categories.forEach(cat => {
+          const btn = document.createElement('button');
+          btn.className = 'chip' + (state.sim.activeCategories.has(cat.name) ? ' active' : '');
+          btn.textContent = cat.name;
+          btn.onclick = () => toggleSimCategory(cat.name);
+          filterWrap.appendChild(btn);
+        });
+        document.getElementById('simMetricsRow').style.display = state.sim.mode === 'explore' ? 'none' : 'flex';
+        updateSimHUD();
+        if (state.sim.mode === 'identify') renderIdentifyDock();
+      }
+
+      updateInspector();
+      updateCursor();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    /* =========================================================================
+       Settings, Image Upload & JSON Import / Export
+       ========================================================================= */
+    function toggleSettings(force) {
+      const pop = document.getElementById('settingsPopover');
+      const next = force !== undefined ? force : !pop.classList.contains('visible');
+      if (next) toggleCategoriesPopover(false);
+      pop.classList.toggle('visible', next);
+      document.getElementById('settingsBtn').classList.toggle('active', next);
+    }
+
+    function syncSettingsUI() {
+      document.getElementById('imgOpacitySlider').value = state.mapSettings.opacity;
+      document.getElementById('imgOpacityVal').textContent = Math.round(state.mapSettings.opacity * 100) + '%';
+      document.getElementById('imgBrightnessSlider').value = state.mapSettings.brightness;
+      document.getElementById('imgBrightnessVal').textContent = Math.round(state.mapSettings.brightness * 100) + '%';
+      document.getElementById('imgInvertCheck').checked = state.mapSettings.invert;
+      const delBtn = document.getElementById('deleteMapBtn');
+      if (delBtn) delBtn.disabled = !state.customImageObj;
+    }
+
+    function updateMapSetting(key, val) {
+      state.mapSettings[key] = val;
+      syncSettingsUI();
+      saveToStorage();
+    }
+
+    function handleImageUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (file) readImageFile(file);
+      e.target.value = '';
+    }
+
+    function readImageFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        loadCustomImage(ev.target.result, true);
+        showToast('Custom map image loaded');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function loadCustomImage(src, save = true) {
+      const img = new Image();
+      img.onload = () => {
+        state.customImageSrc = src;
+        state.customImageObj = img;
+        syncSettingsUI();
+        if (save) saveToStorage();
+      };
+      img.src = src;
+    }
+
+    function deleteMapImage() {
+      state.customImageSrc = null;
+      state.customImageObj = null;
+      const input = document.getElementById('mapImageInput');
+      if (input) input.value = '';
+      syncSettingsUI();
+      saveToStorage();
+      showToast('Map deleted');
+    }
+
+    function exportJSON() {
+      const payload = {
+        schema: 'atc-map-trainer-v1',
+        exportedAt: new Date().toISOString(),
+        categories: state.categories,
+        mapSettings: state.mapSettings,
+        customImageSrc: state.customImageSrc || null,
+        customImageMeta: state.customImageObj
+          ? { width: state.customImageObj.width, height: state.customImageObj.height }
+          : null,
+        elements: state.elements
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'atc-map-dataset.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Dataset exported');
+    }
+
+    function handleJSONImport(e) {
+      const file = e.target.files && e.target.files[0];
+      if (file) readJSONFile(file);
+      e.target.value = '';
+    }
+
+    function readJSONFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          const normalized = normalizeImportedJSON(data);
+          if (!normalized.elements.length) throw new Error('No valid elements found');
+          if (Array.isArray(normalized.categories) && normalized.categories.length) {
+            state.categories = normalized.categories;
+          }
+          normalized.elements.forEach(el => {
+            el.category = ensureCategoryExists(el.category, el.color);
+          });
+          state.elements = normalized.elements;
+          if (normalized.mapSettings) Object.assign(state.mapSettings, normalized.mapSettings);
+          if (normalized.customImageSrc) loadCustomImage(normalized.customImageSrc, false);
+          syncActiveSimCategories();
+          syncSettingsUI();
+          renderCategoryManager();
+          populateCategoryDropdown();
+          selectElement(null);
+          pushHistory();
+          if (state.appMode === 'simulator') startSimSession();
+          else updateUI();
+          showToast(`Imported ${state.elements.length} elements`);
+        } catch (err) {
+          showToast('Invalid JSON format');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function normalizeImportedJSON(data) {
+      // Native schema
+      if (data && Array.isArray(data.elements)) {
+        return {
+          categories: Array.isArray(data.categories) ? data.categories : null,
+          elements: data.elements,
+          mapSettings: data.mapSettings || null,
+          customImageSrc: data.customImageSrc || null
+        };
+      }
+      // Graceful legacy schema normalization
+      const elements = [];
+      const addPoint = (item, idx, cat = 'Fixes', type = 'fix') => {
+        if (typeof item.x !== 'number' || typeof item.y !== 'number') return;
+        elements.push({
+          id: item.id || `imp-pt-${idx}-${Date.now()}`,
+          type,
+          name: item.name || item.label || item.id || `FIX ${idx + 1}`,
+          aliases: Array.isArray(item.aliases) ? item.aliases : [],
+          category: item.category || cat,
+          color: item.color || getCategoryColor(item.category || cat),
+          notes: item.notes || '',
+          x: item.x,
+          y: item.y
+        });
+      };
+      const addPoly = (item, idx, type = 'line', cat = 'Airways') => {
+        const pts = item.points || item.vertices || item.coords;
+        if (!Array.isArray(pts) || pts.length < 2) return;
+        elements.push({
+          id: item.id || `imp-${type}-${idx}-${Date.now()}`,
+          type,
+          name: item.name || item.label || `${type === 'polygon' ? 'SECTOR' : 'AIRWAY'} ${idx + 1}`,
+          aliases: Array.isArray(item.aliases) ? item.aliases : [],
+          category: item.category || cat,
+          color: item.color || getCategoryColor(item.category || cat),
+          notes: item.notes || '',
+          points: pts.map(p => ({ x: Number(p.x ?? p[0]), y: Number(p.y ?? p[1]) }))
+        });
+      };
+
+      if (Array.isArray(data)) {
+        data.forEach((item, i) => {
+          if (item.points || item.vertices) addPoly(item, i, item.type === 'polygon' ? 'polygon' : 'line', item.type === 'polygon' ? 'Sectors' : 'Airways');
+          else addPoint(item, i);
+        });
+      } else if (data && typeof data === 'object') {
+        (data.fixes || data.points || data.labels || []).forEach((it, i) => addPoint(it, i, 'Fixes', 'fix'));
+        (data.navaids || data.airports || []).forEach((it, i) => addPoint(it, i, 'NAVAIDs', 'navaid'));
+        (data.lines || data.airways || []).forEach((it, i) => addPoly(it, i, 'line', 'Airways'));
+        (data.shapes || data.polygons || data.sectors || []).forEach((it, i) => addPoly(it, i, 'polygon', 'Sectors'));
+      }
+      return { categories: null, elements, mapSettings: null, customImageSrc: null };
+    }
+
+    function clearAllElements() {
+      state.elements = [];
+      selectElement(null);
+      pushHistory();
+      renderCategoryManager();
+      if (state.appMode === 'simulator') startSimSession();
+      else updateUI();
+      showToast('Map cleared');
+    }
+
+    // Boot
+    window.addEventListener('load', init);
+  </script>
 </body>
-
 </html>
